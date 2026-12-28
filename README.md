@@ -56,7 +56,7 @@ file is changed. The disk is made writable for the change only.
 - **The first connection trusts the car it finds** and remembers its key; a different key later is a question to you.
 - **The SSH password is typed each time** and never saved.
 - **Updates need internet; installing does not,** once a version is on this computer. GitHub answers 60 questions an
-  hour. A release without GitHub's checksum is not listed.
+  hour. A new release can take a minute to appear. A release without GitHub's checksum is not listed.
 - **The installer does not update itself.**
 
 ## Your car's pictures
