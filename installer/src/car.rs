@@ -1,6 +1,7 @@
 //! Everything that happens in the car, over SSH. Limits, on purpose:
-//! - it writes to two places only: /tmp/bmw-dashboards (memory, gone after a restart) and /opt/bmw-dashboards(.old/.new)
-//! - it changes no file of BMW's and restarts nothing
+//! - it writes to these places only: /tmp/bmw-dashboards (memory, gone after a restart), /opt/bmw-dashboards(.old/.new/.menu),
+//!   and a folder of our own among iDrive's plugins. The menu entry itself notes its starts in /var/local/data/BmwDashboards
+//! - it changes no file of BMW's or of another app, and restarts the car's screen only when asked to (`restart`)
 //! - every word that ends up in a command comes from a fixed list or is a checked address
 
 use russh::client::{self, KeyboardInteractiveAuthResponse};
@@ -48,27 +49,49 @@ say installed "$(version /opt/bmw-dashboards)"
 say previous "$(version /opt/bmw-dashboards.old)"
 say temporary "$(version /tmp/bmw-dashboards)"
 [ -f /opt/bmw-dashboards/car/layout.txt ] && say pictures 1
+# the menu entry: its files, and whether the running iDrive has them open; replaced or removed ones end with "(deleted)"
+plugin=/opt/hmi/data/ro/Plugins/BmwDashboards
+[ -f $plugin/BmwDashboards.manifest ] && say entry 1
+for p in $(grep -lsx HmiMain3D /proc/[0-9]*/comm); do
+  grep -qs "$plugin/[A-Za-z.]*$" "${p%comm}maps" && say loaded 1
+  grep -qs "$plugin/.*(deleted)$" "${p%comm}maps" && say leftover 1
+done
+[ -f /var/local/data/BmwDashboards/starts ] && say starts "$(wc -c < /var/local/data/BmwDashboards/starts)"
 exit 0
 "#;
 
 /// Nothing is changed under open dashboards.
-const CLOSED: &str = "grep -qsx bmw-dashboards /proc/[0-9]*/comm && { echo 'the dashboards are open, close them first'; exit 4; }\n";
+const CLOSED: &str = "grep -qsx bmw-dashboards /proc/[0-9]*/comm && { echo 'the dashboards are open, close them first (opened from iDrive, they end 30 seconds after you leave them)'; exit 4; }\n";
 
 /// Makes / writable for the time of one change and leaves it as it was, also when the cable is pulled out.
 const WRITABLE: &str = r#"
 set -eu
 here=/opt/bmw-dashboards
+plugins=/opt/hmi/data/ro/Plugins
+plugin=$plugins/BmwDashboards
 was=$(awk '$2 == "/" { o = $4 } END { print o }' /proc/mounts)
-leave() { rm -rf $here.new; case ",$was," in *,ro,*) sync; mount -o remount,ro / || echo "note: / stayed writable until the next restart";; esac; }
+leave() { rm -rf $here.new $here.menu; case ",$was," in *,ro,*) sync; mount -o remount,ro / || echo "note: / stayed writable until the next restart";; esac; }
 trap leave EXIT
 trap 'exit 5' HUP INT TERM
 case ",$was," in *,ro,*) mount -o remount,rw / ;; esac
+# The entry in the iDrive menu, of the version that is in $here now. Written elsewhere and then moved: iDrive has the
+# old files open, and writing into them would crash it.
+menu() {
+  rm -rf $here.menu
+  if $here/bmw-dashboards plugin $here.menu >/dev/null 2>&1; then chmod -R 755 $here.menu; rm -rf $plugin; mv $here.menu $plugin
+  else rm -rf $plugin; fi # a version from before the menu entry
+  rm -rf /var/local/data/BmwDashboards
+}
 "#;
 
 /// The new version is complete next to the old one before they change places. The old one stays for "go back".
 const INSTALL: &str = r#"
 from=/tmp/bmw-dashboards
 "$from/bmw-dashboards" --version >/dev/null || { echo "this program does not run here"; exit 6; }
+[ -d $plugins ] || { echo "iDrive's folder for added apps is missing: $plugins"; exit 10; }
+# iDrive knows added apps by two numbers, and ours must be free
+taken=$(grep -lsE '<id>200</id>|entryButtonFocusID="32750"' $plugins/*/*.manifest $plugins/*/*.xml | grep -v "^$plugin/" | head -n 1)
+[ -z "$taken" ] || { echo "another app has the place of our menu entry: $taken"; exit 11; }
 need=$(du -sk "$from" | awk '{ print $1 }'); free=$(df -Pk / | awk 'NR == 2 { print $4 }')
 [ "$free" -gt $((need + 20480)) ] || { echo "only $free KB free, $need KB needed plus 20 MB in reserve"; exit 3; }
 rm -rf $here.new; mkdir -p $here.new
@@ -80,6 +103,7 @@ sync
 if [ -d $here ]; then rm -rf $here.old; mv $here $here.old; fi
 mv $here.new $here || { [ -d $here.old ] && mv $here.old $here; exit 7; }
 rm -rf "$from"
+menu
 echo "installed $($here/bmw-dashboards --version)"
 "#;
 
@@ -87,12 +111,20 @@ const GO_BACK: &str = r#"
 [ -d $here.old ] || { echo "there is no earlier version"; exit 8; }
 mv $here $here.new; mv $here.old $here; mv $here.new $here.old
 rm -rf /tmp/bmw-dashboards
+menu
 echo "now $($here/bmw-dashboards --version)"
 "#;
 
 const REMOVE: &str = r#"
-rm -rf $here $here.old $here.new /tmp/bmw-dashboards
-[ ! -e $here ] && echo "removed"
+rm -rf $plugin /var/local/data/BmwDashboards $here $here.old $here.new /tmp/bmw-dashboards /tmp/bmw-dashboards*.log
+[ ! -e $here ] && [ ! -e $plugin ] && echo "removed"
+"#;
+
+/// What the menu entry and the dashboards it opened have noted since the car's screen started.
+const NOTES: &str = r#"
+for f in /tmp/bmw-dashboards-menu.log /tmp/bmw-dashboards.log; do
+  if [ -f $f ]; then echo "$f"; tail -n 60 $f; else echo "$f: nothing yet"; fi
+done
 "#;
 
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -110,6 +142,9 @@ pub struct Look {
     pub previous: Option<String>,
     pub temporary: Option<String>,
     pub pictures: bool,
+    /// the entry in the iDrive menu: none, ready, restart (it comes with the screen's next start), leftover (it goes with
+    /// the next start) or off (five starts in a row did not last, so it stays away)
+    pub menu: &'static str,
 }
 
 fn understand(text: &str) -> Look {
@@ -130,6 +165,12 @@ fn understand(text: &str) -> Look {
         previous: version("previous"),
         temporary: version("temporary"),
         pictures: number("pictures") == 1,
+        menu: match (number("entry") == 1, number("loaded") == 1) {
+            (false, _) => if number("leftover") == 1 { "leftover" } else { "none" },
+            _ if number("starts") >= 5 => "off",
+            (true, true) => "ready",
+            (true, false) => "restart",
+        },
     }
 }
 
@@ -304,6 +345,14 @@ impl Car {
         self.script(&[ENV, CLOSED, WRITABLE, REMOVE]).await
     }
 
+    pub async fn notes(&self) -> Outcome<String> {
+        self.script(&[NOTES]).await
+    }
+    /// iDrive reads its menu only when it starts. The connection ends with this.
+    pub async fn restart(&self) -> Outcome<String> {
+        self.script(&[CLOSED, "sync; (sleep 1; systemctl reboot) >/dev/null 2>&1 </dev/null &\necho restarting\n"]).await
+    }
+
     /// Starts the dashboards; `hear` gets every line they print, `words` are typed into them. Ends with them.
     pub async fn open(&self, arguments: &str, mut words: tokio::sync::mpsc::Receiver<&'static str>, hear: impl Fn(String)) -> Outcome<u32> {
         let lost = |e: russh::Error| problem("lost", e);
@@ -361,6 +410,9 @@ mod tests {
             let look = understand(&good.replace(from, to));
             let bad: Vec<_> = look.checks.iter().filter(|c| c.state == "bad").map(|c| c.name).collect();
             assert_eq!(bad, [wrong]);
+        }
+        for (more, menu) in [("", "none"), ("entry=1\n", "restart"), ("entry=1\nleftover=1\n", "restart"), ("entry=1\nloaded=1\nstarts=1\n", "ready"), ("entry=1\nstarts=5\n", "off"), ("leftover=1\n", "leftover")] {
+            assert_eq!(understand(&format!("{good}{more}")).menu, menu);
         }
         assert!(understand("").checks.iter().all(|c| c.state == "bad"), "silence is never good news");
     }
@@ -428,13 +480,61 @@ mod fake_car {
             assert_eq!((&look.installed, &look.previous, &look.temporary, look.pictures), (&version, &None, &None, true));
             read_only().await;
 
+            // another app with our number in the menu: nothing is changed
+            const OTHER: &str = "/opt/hmi/data/ro/Plugins/EntryCarPlay/EntryCarPlay.manifest";
+            let number = async |n: u32| shell(&car, &format!("mount -o remount,rw / && echo '<id>{n}</id>' > {OTHER}; mount -o remount,ro /")).await;
+            number(200).await;
+            car.bring(&program, &[], |_| ()).await.unwrap();
+            assert!(car.install().await.unwrap_err().detail.contains(OTHER));
+            number(210).await;
+            read_only().await;
+
             // an update without pictures keeps those in the car, and the version before
             car.bring(&program, &[], |_| ()).await.unwrap();
             car.install().await.unwrap();
             let look = car.look().await.unwrap();
-            assert_eq!((&look.installed, &look.previous, look.pictures), (&version, &version, true));
+            assert_eq!((&look.installed, &look.previous, look.pictures, look.menu), (&version, &version, true, "restart"));
             car.go_back().await.unwrap();
             read_only().await;
+
+            // iDrive starts with the entry in its menu, and the driver opens it
+            shell(&car, "rm -f /tmp/in; mkfifo /tmp/in; (HmiMain3D < /tmp/in > /tmp/hmi.log 2>&1 &); (sleep 90 > /tmp/in 2>&1 &); sleep 2").await;
+            assert_eq!(car.look().await.unwrap().menu, "ready", "{}", shell(&car, "cat /tmp/hmi.log /tmp/bmw-dashboards-menu.log").await);
+            let idrive = async |commands: &str| _ = shell(&car, &format!("printf '{commands}\\n' > /tmp/in")).await;
+            let covered = async |yes: bool, why: &str| {
+                for left in (0..40).rev() {
+                    if shell(&car, "cat /run/order").await.contains("0x7ec10001") == yes { return }
+                    assert!(left > 0, "{why}: {}", car.notes().await.unwrap());
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
+            };
+            idrive(r#"cds driving.gear {"gear":3}\ncds sensors.PDCStatus {"PDCStatus":2}\nfocus 1"#).await;
+            covered(true, "opened").await;
+            idrive(r#"cds driving.gear {"gear":2}"#).await;
+            covered(false, "reverse gear").await;
+            idrive(r#"cds driving.gear {"gear":5}"#).await;
+            covered(true, "forward again").await;
+            idrive(r#"cds hmi.graphicalContext {"graphicalContext":{"visibleContext":638}}"#).await;
+            covered(false, "a call").await;
+            idrive("focus 0\\nfocus 1").await;
+            covered(true, "after the call").await;
+            idrive("quit").await;
+            covered(false, "iDrive has ended").await;
+            let notes = car.notes().await.unwrap();
+            assert!(notes.contains(r#"driving.mode {"error":401}"#) && notes.contains("reverse gear"), "{notes}");
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert_eq!(shell(&car, OPEN).await, "closed");
+
+            // a plugin that never lasts stays away after five starts, and installing again brings it back
+            shell(&car, "for i in 1 2 3 4 5 6; do echo quit | HmiMain3D; done > /tmp/hmi.log").await;
+            assert!(shell(&car, "tail -n 1 /tmp/hmi.log").await.contains("stays away"));
+            assert_eq!(car.look().await.unwrap().menu, "off");
+            car.bring(&program, &[], |_| ()).await.unwrap();
+            car.install().await.unwrap();
+            assert_eq!(car.look().await.unwrap().menu, "restart");
+            car.restart().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            assert_eq!(shell(&car, "cat /run/systemctl.log").await, "reboot");
 
             // shown, turned to the next dashboard, closed by a word
             let (say, words) = tokio::sync::mpsc::channel(8);
@@ -476,8 +576,8 @@ mod fake_car {
 
             car.remove().await.unwrap();
             let look = car.look().await.unwrap();
-            assert_eq!((look.installed, look.previous, look.pictures), (None, None, false));
-            assert_eq!(shell(&car, "ls /opt").await, "");
+            assert_eq!((look.installed, look.previous, look.pictures, look.menu), (None, None, false, "none"));
+            assert_eq!(shell(&car, "ls /opt /opt/hmi/data/ro/Plugins /var/local/data").await.split_whitespace().collect::<Vec<_>>().join(" "), "/opt: hmi /opt/hmi/data/ro/Plugins: EntryCarPlay /var/local/data:");
             read_only().await;
         });
     }

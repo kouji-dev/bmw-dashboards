@@ -4,7 +4,9 @@ Our own dashboards on the BMW X1's screen (1280 × 480), next to CarPlay. The ca
 `docs/decisions.md` and `docs/car-log.md` (the raw log, kept out of the public repository). How to run everything: `README.md`.
 
 **Where we are (2026-12-28):** steps 0, 1, 3, 3b and 7 are done on the computer. Steps 2, 4 and 6 are written and tested
-against a pretend car; they still need one session in the real one. Step 5 is next.
+against a pretend car. In the real one, the install and the dashboards work; the screen's speed (2), live values (4) and
+going back or removing (6) are still to be tried there. Step 5 is written and tested with a stand-in for iDrive; the real
+one has not loaded it yet.
 
 | # | Step | Needs the car | Done when |
 |---|---|---|---|
@@ -14,7 +16,7 @@ against a pretend car; they still need one session in the real one. Step 5 is ne
 | 3 | **Home and Drive on the computer**, 1280 × 480, replaying the values in the car log | no | They match the design in all three modes |
 | 3b | **3D car**: the X1 with turning wheels and the effects of each mode, from pictures, with the road and effects drawn live | no | It runs smoothly on the computer within the car's budget |
 | 4 | **Live engine data**: a read-only client, first from the Mac, then from the screen unit | yes | Speed, rpm and temperatures move on the car's screen |
-| 5 | **iDrive plugin** (C++, tiny): menu entry, knob, reversing, driving mode | yes | "My Apps" opens it; reverse always hides it |
+| 5 | **iDrive plugin** (Rust, 15 KB): menu entry, knob, reversing, driving mode, live values | yes | Media/Radio opens it; reverse always hides it |
 | 6 | **Installer**: check, back up, install, verify, undo, uninstall | yes | Install and uninstall leave the car as it was |
 | 7 | Engine and Warm-up dashboards | yes | Same checks as Drive |
 
@@ -25,7 +27,11 @@ against a pretend car; they still need one session in the real one. Step 5 is ne
 - **No UI library.** `tiny-skia` and `ab_glyph` draw shapes and text; the Wayland client is our own, about 250 lines.
 - **The installer came forward** (asked for on 2026-12-28): Rust with Tauri, one plain HTML page, no web framework.
 - **Fast and slow values.** One engine read takes about 30 ms: read rpm and speed often, temperatures and fuel rarely.
-- **Data service first where it works.** Once the plugin runs, check whether it can replace most engine reads.
+- **Both sources at once.** The engine computer's answer goes first, being faster; the data service fills in what is missing.
+- **The plugin only carries messages.** It starts the dashboards and passes on what iDrive says; they decide, in a process of
+  their own. Rust without a standard library instead of C++: it builds on any computer, needs no old compiler, and the
+  build proves that nothing in it can panic. The price: an error thrown inside BMW's own functions cannot be caught.
+- **The knob moves through a list behind the picture.** iDrive tells which row it is on, so no other source is needed.
 
 - **Colours follow `driving.mode`.** 4 and 5 are Sport, 2, 3 and 9 Comfort, 7 and 8 Eco Pro; unknown is Comfort.
 - **Sport and Comfort share one layout and one camera; only the effects differ.** Eco Pro shows three values from the
@@ -49,9 +55,10 @@ and pictures of each dashboard compared with the approved ones.
 - **The screen test can fail.** Then we try the car's own libraries with an older toolchain, or C++ for drawing.
 - **Reading the engine from the screen unit is not proven.** Fallback: the data service through the plugin.
 - **The plugin runs inside iDrive.** A crash can restart the screen, so it comes late and stays small.
-- **Before the plugin exists the app cannot see reverse.** Steps 2 to 4 are tested parked only.
+- **Opened from the installer the app cannot see reverse.** That way is for the parked car only.
 - **If the plugin connection drops, the app hides itself.**
-- **The driving mode is not confirmed on this car,** and needs the plugin. Until step 5 the app stays in Comfort.
+- **The driving mode is not confirmed on this car;** another car with this screen refuses it. Then the app stays in Comfort.
+- **iDrive may tell the gear a little late.** For that moment the picture still covers the camera. To be measured in the car.
 - **Drawing may be too slow in the car.** Then: fewer pictures a second, or the graphics chip, whose driver needs a second
   kind of build (against the car's glibc 2.15).
 - **Effects can distract.** Try them parked and as a passenger first, with a switch to turn them off. Rules for moving

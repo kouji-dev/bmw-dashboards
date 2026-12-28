@@ -28,6 +28,14 @@ const WHY = {
   'too-often': 'GitHub was asked too often. Try again in an hour.',
 };
 
+const MENU = {
+  none: 'No entry',
+  ready: 'BMW Dashboards, in Media/Radio',
+  restart: 'The entry appears when the car\'s screen starts again.',
+  leftover: 'The entry goes away when the car\'s screen starts again.',
+  off: 'The entry switched itself off, because the screen ended soon after its last five starts. Installing again switches it on.',
+};
+
 let look = null; // what the car said last, null when not connected
 let versions = [];
 let file = null; // a program picked from this computer
@@ -89,6 +97,8 @@ function draw() {
   $('#installed').textContent = on ? look.installed ?? 'Nothing yet' : 'Connect to see it';
   $('#previous').textContent = on ? look.previous ?? 'Nothing' : 'Connect to see it';
   $('#pictures').textContent = own ? `Yours, from ${own}` : look?.pictures ? 'Yours, already in the car' : 'A plain stand-in car';
+  $('#menu').textContent = on ? MENU[look.menu] : 'Connect to see it';
+  $('#restart').hidden = !['restart', 'leftover'].includes(look?.menu);
   $('#go-back').hidden = !look?.previous;
   $('#remove').hidden = !(look?.installed || look?.previous);
 
@@ -118,7 +128,8 @@ function draw() {
   const live = $('#try form').elements.values.value === 'live';
   $('#gateway').hidden = $('#read').hidden = !live;
   for (const b of [$('#show'), $('#test'), $('#read')]) b.disabled = !there || !!job;
-  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove')]) b.disabled = !!job;
+  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove'), $('#restart')]) b.disabled = !!job;
+  $('#notes').disabled = !on || !!job;
   $('#control').hidden = !running;
 }
 
@@ -138,7 +149,7 @@ async function connect(form, trust) {
 const lookAgain = async () => { look = await invoke('look'); };
 
 async function put(row, install) {
-  if (install && !await ask(`Install ${row.name}?`, 'Before you start:\n• The car is parked, in P.\n• The ignition stays on and the battery is charged.\n• The cable stays in until this is done.\n\nIf the car has a version already, it is kept, so you can go back to it. No BMW file is changed.', 'Install')) return;
+  if (install && !await ask(`Install ${row.name}?`, 'Before you start:\n• The car is parked, in P.\n• The ignition stays on and the battery is charged.\n• The cable stays in until this is done.\n\nIf the car has a version already, it is kept, so you can go back to it. No BMW file is changed; iDrive gets a new entry, "BMW Dashboards" in Media/Radio.', 'Install')) return;
   await during({ row: row.name, text: install ? 'Installing, leave the cable in' : 'Copying to the car\'s memory' }, async () => {
     if (row.version) {
       await invoke('download', { version: row.version });
@@ -146,7 +157,7 @@ async function put(row, install) {
     }
     const result = await invoke('put', { version: row.version, file: row.file, install });
     await lookAgain();
-    say(install ? `Done: ${result}.` : 'Copied. Use "Show" below to see it on the car\'s screen.', true);
+    say(install ? `Done: ${result}. Now restart the car's screen (above, at "iDrive menu"). Then the dashboards open from Media/Radio, "BMW Dashboards".` : 'Copied. Use "Show" below to see it on the car\'s screen.', true);
   });
 }
 
@@ -183,7 +194,19 @@ $('#refresh').onclick = () => during({ text: 'Looking for updates' }, find);
 $('#choose').onclick = () => during({ text: 'Choosing a file' }, async () => { file = await invoke('choose_program') ?? file; });
 $('#choose-pictures').onclick = () => during({ text: 'Choosing pictures' }, async () => { own = await invoke('choose_pictures'); });
 $('#go-back').onclick = () => change('go_back', `Go back to ${look.previous}?`, 'The two versions change places, so you can return the same way. Leave the car parked and the cable in.', 'Go back');
-$('#remove').onclick = () => change('remove', 'Remove the dashboards from the car?', 'Both versions and your pictures in the car are deleted. The car is then as it was before the first install.', 'Remove');
+$('#remove').onclick = () => change('remove', 'Remove the dashboards from the car?', 'Both versions and your pictures in the car are deleted. The car is then as it was before the first install; the entry in the iDrive menu goes when its screen starts again.', 'Remove');
+$('#restart').onclick = async () => {
+  if (!await ask('Restart the car\'s screen?', 'The screen stays black for up to 4 minutes: no reversing camera, no phone, no navigation. Leave the car in P with the ignition on until it is back. Then connect here again.', 'Restart')) return;
+  await during({ text: 'Restarting the car\'s screen' }, async () => {
+    await invoke('restart');
+    look = null;
+    say('The screen restarts, which takes up to 4 minutes. After that the entry is in Media/Radio, and you can connect again.', true);
+  });
+};
+$('#notes').onclick = () => during({ text: 'Reading' }, async () => {
+  $('#lines').textContent = await invoke('notes');
+  $('#lines').hidden = false;
+});
 $('#try form').addEventListener('submit', (e) => { e.preventDefault(); open('show'); });
 $('#try form').addEventListener('change', draw);
 $('#test').onclick = () => open('screen-test');

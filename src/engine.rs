@@ -2,7 +2,7 @@
 //! that can be sent is `request(Pid)`, and every `Pid` is a service 01 question ("show current data").
 
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpStream, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -14,7 +14,10 @@ pub struct Values {
     pub speed: Option<f32>,
     pub oil: Option<f32>,
     pub coolant: Option<f32>,
+    /// percent of the tank
     pub fuel: Option<f32>,
+    /// the same from BMW's data service, which does not know percent
+    pub litres: Option<f32>,
     pub battery: Option<f32>,
     /// bar above the air outside
     pub boost: Option<f32>,
@@ -27,6 +30,28 @@ pub struct Values {
     pub odometer: Option<f32>,
     /// minutes since the engine started
     pub running: Option<f32>,
+}
+
+impl Values {
+    /// These, and from `other` what is missing here.
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            rpm: self.rpm.or(other.rpm),
+            speed: self.speed.or(other.speed),
+            oil: self.oil.or(other.oil),
+            coolant: self.coolant.or(other.coolant),
+            fuel: self.fuel.or(other.fuel),
+            litres: self.litres.or(other.litres),
+            battery: self.battery.or(other.battery),
+            boost: self.boost.or(other.boost),
+            torque: self.torque.or(other.torque),
+            fuel_use: self.fuel_use.or(other.fuel_use),
+            intake: self.intake.or(other.intake),
+            rail: self.rail.or(other.rail),
+            odometer: self.odometer.or(other.odometer),
+            running: self.running.or(other.running),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -164,14 +189,26 @@ pub struct Engine(Arc<Mutex<Values>>);
 
 impl Engine {
     pub fn connect(address: SocketAddr) -> Self {
+        Self::keep_reading(move || Ok(address))
+    }
+
+    /// For the car itself: looks for the gateway, whose address may change.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn search() -> Self {
+        Self::keep_reading(|| find("169.254.255.255:6811"))
+    }
+
+    fn keep_reading(address: impl Fn() -> io::Result<SocketAddr> + Send + 'static) -> Self {
         let shared = Arc::new(Mutex::new(Values::default()));
         let out = shared.clone();
         thread::spawn(move || {
+            let mut pause = 1;
             loop {
-                let Err(why) = read_forever(address, &out);
-                *out.lock().unwrap() = Values::default(); // no data is better than old data
-                eprintln!("engine: {why}; trying again");
-                thread::sleep(Duration::from_secs(1));
+                let Err(why) = address().and_then(|a| read_forever(a, &out));
+                let before = std::mem::take(&mut *out.lock().unwrap()); // no data is better than old data
+                pause = if before == Values::default() { (pause * 2).min(30) } else { 1 };
+                eprintln!("engine: {why}; trying again in {pause} s");
+                thread::sleep(Duration::from_secs(pause));
             }
         });
         Self(shared)
@@ -180,6 +217,22 @@ impl Engine {
     pub fn values(&self) -> Values {
         *self.0.lock().unwrap()
     }
+}
+
+/// Asks everyone on the car's network who they are, as BMW's own workshop software does; the gateway is number 10.
+fn find(everyone: &str) -> io::Result<SocketAddr> {
+    let line = UdpSocket::bind("0.0.0.0:0")?;
+    line.set_broadcast(true)?;
+    line.set_read_timeout(Some(Duration::from_secs(2)))?;
+    line.send_to(&[0, 0, 0, 0, 0, 0x11], everyone)?;
+    for _ in 0..16 {
+        let mut answer = [0; 512];
+        let (long, from) = line.recv_from(&mut answer).map_err(|e| io::Error::new(e.kind(), format!("no gateway answers ({e})")))?;
+        if answer[..long].get(6..).is_some_and(|text| text.starts_with(b"DIAGADR10")) {
+            return Ok(SocketAddr::new(from.ip(), 6801));
+        }
+    }
+    Err(io::Error::other("only others answer, not the gateway"))
 }
 
 fn read_forever(address: SocketAddr, out: &Mutex<Values>) -> io::Result<std::convert::Infallible> {
@@ -221,6 +274,22 @@ mod tests {
         (Pid::FuelFlow, &[0x00, 0x08, 0x00, 0x08], 0.773),
         (Pid::Odometer, &[0x00, 0x06, 0xf8, 0x99], 45685.7),
     ];
+
+    #[test]
+    fn finds_the_gateway_among_others() {
+        let car = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let everyone = car.local_addr().unwrap().to_string();
+        let answers = thread::spawn(move || {
+            let mut question = [0; 16];
+            let (long, from) = car.recv_from(&mut question).unwrap();
+            assert_eq!(question[..long], [0, 0, 0, 0, 0, 0x11]);
+            for text in ["", "\0\0\0\x32\0\x11DIAGADR63BMWMAC", "\0\0\0\x32\0\x11DIAGADR10BMWMAC"] {
+                car.send_to(text.as_bytes(), from).unwrap();
+            }
+        });
+        assert_eq!(find(&everyone).unwrap(), "127.0.0.1:6801".parse().unwrap());
+        answers.join().unwrap();
+    }
 
     /// A pretend connection: remembers what was sent, gives the prepared bytes.
     #[derive(Default)]

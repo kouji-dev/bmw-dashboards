@@ -1,15 +1,19 @@
-//! Running on the car's own screen. Until the iDrive plugin exists this program cannot see that reverse is engaged,
-//! so it is for the parked car only: it always ends by itself, and at once when the car moves.
+//! Running on the car's own screen. Opened from iDrive (`from_idrive`), the plugin tells us when to get out of the way.
+//! Opened over the cable (`run`) nobody tells us that reverse is engaged, so that is for the parked car only: it always
+//! ends by itself, and at once when the car moves.
 
 use crate::Options;
 use crate::app::{App, Source};
 use crate::canvas::{H, W};
+use crate::idrive::Idrive;
 use crate::layers;
 use crate::sample::Sample;
 use crate::state::{Mode, Screen};
 use crate::wayland::Window;
 use std::io::{self, BufRead, Write};
-use std::sync::mpsc;
+use std::os::fd::{FromRawFd, OwnedFd};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -83,6 +87,81 @@ pub fn run(mut app: App, seconds: u64) -> io::Result<()> {
     drop(window);
     say!("closed");
     Ok(())
+}
+
+/// iDrive's open files came with us when it started this program. They are not ours, and one that stays open here
+/// could keep iDrive from starting again. Must run before anything else opens a file.
+pub fn close_idrives_files() -> io::Result<()> {
+    let open: Vec<i32> = std::fs::read_dir("/proc/self/fd")?.filter_map(|f| f.ok()?.file_name().to_str()?.parse().ok()).collect();
+    for file in open.into_iter().filter(|f| *f > 2 && std::path::Path::new(&format!("/proc/self/fd/{f}")).exists()) {
+        // SAFETY: nothing in this program has opened a file yet, so nobody here uses it
+        drop(unsafe { OwnedFd::from_raw_fd(file) });
+    }
+    Ok(())
+}
+
+/// Opened from the iDrive menu. Stays until the plugin hangs up, on the screen only while `Idrive::may_show` allows it.
+pub fn from_idrive(mut app: App) -> io::Result<()> {
+    // If anything below hangs, end: the window system then takes our picture off the reversing camera.
+    static ALIVE: AtomicU32 = AtomicU32::new(0);
+    thread::spawn(|| {
+        let mut before = u32::MAX;
+        loop {
+            let now = ALIVE.load(Ordering::Relaxed);
+            if now == before {
+                say!("stuck: closing the hard way");
+                std::process::exit(1);
+            }
+            before = now;
+            thread::sleep(Duration::from_secs(3));
+        }
+    });
+    check()?;
+    let (hear, told) = mpsc::channel();
+    thread::spawn(move || io::stdin().lock().lines().map_while(Result::ok).all(|line| hear.send(line).is_ok()));
+    let (mut idrive, mut window, mut last, mut why) = (Idrive::default(), None, Instant::now(), Ok(()));
+    loop {
+        ALIVE.fetch_add(1, Ordering::Relaxed);
+        // out of sight there is nothing to do but listen
+        let mut next = if window.is_some() { told.try_recv() } else {
+            told.recv_timeout(Duration::from_millis(500)).map_err(|e| if e == RecvTimeoutError::Timeout { TryRecvError::Empty } else { TryRecvError::Disconnected })
+        };
+        while let Ok(line) = next {
+            if !idrive.hear(&line, &mut app.state) {
+                say!("closed by the driver");
+                return Ok(());
+            }
+            next = told.try_recv();
+        }
+        if next == Err(TryRecvError::Disconnected) {
+            say!("iDrive hung up");
+            return Ok(());
+        }
+        app.told = idrive.values;
+        let may = idrive.may_show();
+        if may != why {
+            say!("{}", may.err().unwrap_or("showing"));
+            why = may;
+        }
+        if may.is_err() {
+            window = None;
+            continue;
+        }
+        let window = match &mut window {
+            Some(window) => window,
+            None => {
+                app.forget();
+                last = Instant::now();
+                window.insert(Window::open()?)
+            }
+        };
+        let dt = last.elapsed().as_secs_f32().min(0.1);
+        last = Instant::now();
+        match app.frame(dt) {
+            Some(pixels) => window.show(pixels)?,
+            None => window.rest()?,
+        }
+    }
 }
 
 /// Shows `draw`'s pictures for some seconds and says how fast that went.

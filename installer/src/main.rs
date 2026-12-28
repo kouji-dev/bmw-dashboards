@@ -164,6 +164,20 @@ async fn remove(state: State<'_, App>) -> Outcome<String> {
     state.car().await?.remove().await
 }
 
+/// Starts the car's screen again, so that iDrive reads its menu.
+#[tauri::command]
+async fn restart(state: State<'_, App>) -> Outcome<()> {
+    let _alone = state.alone()?;
+    state.car().await?.restart().await?;
+    *state.car.lock().await = None;
+    Ok(())
+}
+
+#[tauri::command]
+async fn notes(state: State<'_, App>) -> Outcome<String> {
+    state.car().await?.notes().await
+}
+
 /// Runs the program in the car until it ends. `what`: show, screen-test or read.
 #[tauri::command]
 async fn open(app: AppHandle, state: State<'_, App>, what: String, screen: String, mode: String, values: String, gateway: String, seconds: u32) -> Outcome<()> {
@@ -198,7 +212,7 @@ async fn knob(state: State<'_, App>, word: String) -> Outcome<()> {
 fn main() {
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, look, versions, download, choose_program, pictures, choose_pictures, put, go_back, remove, open, knob])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, look, versions, download, choose_program, pictures, choose_pictures, put, go_back, remove, restart, notes, open, knob])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");
 }

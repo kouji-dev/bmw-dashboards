@@ -344,7 +344,12 @@ impl Scene {
             View { camera, road: spots(&camera) }
         };
         let motion = Motion { look: look(mode), speed: 0.0, rev: 0.0, travel: 0.0, flow: 0.0, wheel: 0.0, kick: 0.0, ratio: 0.0, pulse: 1.0, shown: 1.0 };
-        Ok(Self { car: Car::load(pictures)?, front: view(Mode::Comfort), side: view(Mode::Eco), streaks: streaks(), motion, mode, rate: 60.0 })
+        // the driver is waiting for the first picture: use every core
+        let (car, front, side) = std::thread::scope(|s| {
+            let (front, side) = (s.spawn(|| view(Mode::Comfort)), s.spawn(|| view(Mode::Eco)));
+            (Car::load(pictures), front.join().unwrap(), side.join().unwrap())
+        });
+        Ok(Self { car: car?, front, side, streaks: streaks(), motion, mode, rate: 60.0 })
     }
 
     /// Moves everything on by `dt` seconds. False: nothing moves, the last picture still holds.

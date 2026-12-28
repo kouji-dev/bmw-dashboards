@@ -1,7 +1,7 @@
 //! Draws the values of each screen, with the measures of design/car/car.dc.html. The car and its effects are in scene.rs.
 
 use crate::canvas::{Align, Canvas, H, Text, W};
-use crate::state::{CHART_MINUTES, COOLANT, FUEL, FUEL_USE, INTAKE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
+use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
 use crate::theme::{DANGER, ON_DANGER, Theme, ZONE};
 
 const EDGE: f32 = 40.0;
@@ -72,7 +72,7 @@ impl Pen {
         let rows = [97.1, 199.7, 302.3];
         let colored = Pen { t: Theme { ink: self.t.accent, ..self.t }, ..*self };
         colored.fact(c, EDGE, rows[0], Align::Left, "Driving mode", s.mode.name(), "");
-        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &number(v.fuel, 0), "%");
+        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &number((s.fuel().get)(v), 0), s.fuel().unit);
         self.fact(c, EDGE, rows[2], Align::Left, "Battery", &number(v.battery, 1), "V");
         self.fact(c, 1030.0, rows[0], Align::Left, "Speed", &number(v.speed, 0), "km/h");
         self.fact(c, 1030.0, rows[1], Align::Left, "Oil", &number(v.oil, 0), "°C");
@@ -86,7 +86,7 @@ impl Pen {
             c.text(x, y1, label, &Text::new(24.0, 400, self.t.ink_2).align(align));
             c.text(x, y2, value, &Text::new(136.0, self.weight, self.t.ink).align(align).tracking(-0.04).tabular());
         };
-        big(c, EDGE, Align::Left, "Fuel, %", &number(s.values.fuel, 0));
+        big(c, EDGE, Align::Left, &format!("Fuel, {}", s.fuel().unit), &number((s.fuel().get)(&s.values), 0));
         big(c, RIGHT, Align::Right, "Speed, km/h", &number(s.values.speed, 0));
         let (value, unit) = fuel_use(s);
         self.fact(c, RIGHT, 285.1, Align::Right, "Fuel use", &value, unit);
@@ -102,10 +102,10 @@ impl Pen {
             c.rect(0.0, 410.0, W as f32, 50.0, DANGER);
         }
         let (a, b) = (Text::new(24.0, 600, first), Text::new(24.0, 400, then));
-        let wide = c.width(&h.what, &a) + 14.0 + c.width(h.then, &b);
+        let wide = c.width(&h.what, &a) + 14.0 + c.width(&h.then, &b);
         let y = c.baseline(420.0 + if h.warning { 0.0 } else { 10.0 }, 30.0, 24.0);
         let end = c.text((W as f32 - wide) / 2.0, y, &h.what, &a);
-        c.text(end + 14.0, y, h.then, &b);
+        c.text(end + 14.0, y, &h.then, &b);
     }
 
     /// The strip above a dashboard when something is wrong. Gives back the height it takes.
@@ -158,7 +158,7 @@ impl Pen {
         if s.mode == Mode::Eco {
             self.figure(c, 210.0, middle - 106.9, &number(v.speed, 0), "km/h");
             let (value, unit) = fuel_use(s);
-            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &number(v.fuel, 0), "%");
+            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &number((s.fuel().get)(v), 0), s.fuel().unit);
             self.fact(c, 810.0, middle + 14.0, Align::Left, "Fuel use", &value, unit);
             return;
         }
@@ -166,7 +166,7 @@ impl Pen {
         let side = 225.0 * (1.0 - scale);
         self.gauge(c, (24.0 + side, top + 14.0), scale, false, v.speed, (240.0, 40.0, 1.0), None, "km/h");
         self.gauge(c, (806.0 + side, top + 14.0), scale, true, v.rpm.map(|r| (r / 50.0).round() * 50.0), (7000.0, 1000.0, 1000.0), Some(s.rev_limit()), "rpm");
-        for (i, m) in [&COOLANT, &OIL, &FUEL].into_iter().enumerate() {
+        for (i, m) in [&COOLANT, &OIL, s.fuel()].into_iter().enumerate() {
             self.readout(c, 500.0, middle - 193.2 + i as f32 * 128.8, 280.0, m, s);
         }
     }

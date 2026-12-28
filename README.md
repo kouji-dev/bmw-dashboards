@@ -5,7 +5,7 @@ Drive, Engine and Warm-up, in Comfort, Sport and Eco Pro. Next to CarPlay, not t
 
 A private hobby project, not made or approved by BMW. Changing your car's screen is at your own risk.
 
-Two programs, nothing else to install:
+Two programs, nothing else to install (the first one carries a third, tiny part that runs inside iDrive, `plugin/`):
 
 | | What | Where |
 |---|---|---|
@@ -44,20 +44,42 @@ Do this at home first: it needs internet, and so does downloading a version for 
 3. **Try first** copies a version into the car's memory and shows it; a restart of the screen removes every trace.
 4. **Install** or **Update** keeps the version before; **Go back** swaps them; **Remove** deletes everything we put there.
 
-The car gets `/opt/bmw-dashboards`, `/opt/bmw-dashboards.old` and, until the next restart, `/tmp/bmw-dashboards`. No BMW
-file is changed. The disk is made writable for the change only.
+5. **Restart the car's screen** (the installer offers it). iDrive reads its menu only then; ignition off and on is not enough.
+
+The car gets `/opt/bmw-dashboards`, `/opt/bmw-dashboards.old`, `/opt/hmi/data/ro/Plugins/BmwDashboards` (the menu entry),
+`/var/local/data/BmwDashboards` (counts its starts) and, until the next restart, files in `/tmp`. No BMW file is changed.
+The disk is made writable for the change only.
+
+## In the car
+
+**Media/Radio, "BMW Dashboards"**, next to CarPlay. Turn the knob for the next dashboard, press it for the menu, choose
+*iDrive* there or press Back to leave.
+
+| Shown | Comes from |
+|---|---|
+| Speed, revs, oil, coolant, torque, litres of fuel, odometer, driving mode | BMW's data service, inside iDrive |
+| The same faster, and battery, boost, fuel in percent, fuel use, intake air, fuel pressure, engine time | The engine computer, if it answers |
+| – | The car did not send it. Nothing is ever made up |
+
+It gets out of the way by itself: in reverse, while the parking sensors show their picture, and when iDrive opens
+anything of its own (a call, a warning, the driving mode).
 
 ### Limits
 
-- **Parked only.** The program cannot see that reverse is engaged yet. It covers the reversing camera, so it always
-  closes by itself: after the time you choose (20 minutes at most), 10 seconds after the cable is pulled, and with live
-  values as soon as the car moves. With sample values it does not know that the car moves.
-- **No entry in the iDrive menu yet.** The dashboards are opened from the installer. The menu, the real knob, reversing
-  and the driving mode need the iDrive plugin (step 5 in [PLAN.md](PLAN.md)).
-- **Not yet run in the real car.** It is tested against a pretend car (below). Whether the car's screen accepts our
-  window, how fast it draws, and whether it can reach the engine from there are the first things to test:
-  *Test the screen's speed*, then *Read live values only*.
-- **The driving mode is the one you choose,** not the car's.
+- **The menu entry has not run in a real car yet,** only in a stand-in for iDrive that has BMW's functions under the same
+  names. The dashboards themselves have (X1 F48, 2020, installed from a Mac). Try it parked first.
+- **It runs inside iDrive,** so a mistake in it can restart the car's screen. After five starts in a row that lasted under
+  20 seconds it switches itself off; installing again switches it on. *Remove* takes it out; SSH does not depend on it.
+- **Which values this car sends is not known yet.** *Read the menu entry's notes* in the installer lists each one the first
+  time it arrives, or the car's refusal. Without the driving mode the colours stay Comfort. Without the gear, the
+  dashboards close as soon as the car moves.
+- **Back always leaves to iDrive,** also from the dashboards' own menu.
+- **Leaving keeps them ready for 30 seconds,** then they end; opening again takes a moment longer.
+- **Only this kind of iDrive:** if one of BMW's functions is missing, or another app uses our place in the menu, there is no entry.
+- **Opened from the installer (*Show*): parked only.** Then nobody tells the program that reverse is engaged, and it covers
+  the camera. So it always closes by itself: after the time you choose (20 minutes at most), 10 seconds after the cable is
+  pulled, and with live values as soon as the car moves. The driving mode is the one you choose.
+- **Not known yet: how fast the car draws.** *Test the screen's speed* tells.
 - **One car at a time, one step at a time.** The installer waits for the dashboards to close before it changes anything.
 - **If the cable or power goes during an install,** one complete version stays in the car: connect again and look. If
   only the version before is left, *Go back* puts it in place.
@@ -66,7 +88,6 @@ file is changed. The disk is made writable for the change only.
 - **Updates need internet; installing does not,** once a version is on this computer. GitHub answers 60 questions an
   hour. A new release can take a minute to appear. A release without GitHub's checksum is not listed.
 - **The installer does not update itself:** `git pull`, then run it again.
-- **On a Mac it has not been used with a car yet.** Its code is only checked for a Mac, from Windows.
 
 ## Your car's pictures
 
@@ -85,10 +106,11 @@ cargo build --release --target armv7-unknown-linux-musleabihf   # for the car: o
 
 - **A screen changed on purpose?** Renew its picture in `tests/pictures/` and look at it, for example
   `cargo run --release -- --car assets/car/standin --mode sport --sample 130 --after 2 --picture tests/pictures/home-sport.png`.
-- **The pretend car** (`tests/fake-car/`, Docker) runs the real ARM program with a Wayland screen, SSH and a read-only
-  disk. Its Dockerfile says how to start it; then
+- **The menu entry:** `build.rs` builds `plugin/plugin.rs` into the ARM program. New texts or icon: `node tools/make_menu.mjs`.
+- **The pretend car** (`tests/fake-car/`, Docker) runs the real ARM program with a Wayland screen, a stand-in for iDrive,
+  SSH and a read-only disk. Its Dockerfile says how to start it; then
   `CAR_PROGRAM=<ARM program> cargo test -p bmw-installer --profile installer -- --ignored fake_car` goes the whole way:
-  install, update, go back, show, pull the cable, remove.
+  install, update, go back, open from iDrive, reverse, a call, show, pull the cable, remove.
   In the installer, connect to `127.0.0.1:2222` with the password `test`.
 
 ### Make a release

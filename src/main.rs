@@ -12,8 +12,12 @@ mod theme;
 #[cfg(target_os = "linux")]
 mod car;
 #[cfg(any(target_os = "linux", test))]
+mod idrive;
+#[cfg(any(target_os = "linux", test))]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod layers;
+#[cfg(target_arch = "arm")]
+mod plugin;
 #[cfg(target_os = "linux")]
 mod wayland;
 #[cfg(not(target_os = "linux"))]
@@ -42,6 +46,8 @@ Dashboards for the BMW X1's 1280 x 480 screen.
       --after SECONDS           ... taken this long after the start
   bmw-dashboards read           print live values, needs --engine
   bmw-dashboards screen-test    in the car, parked: does drawing work, and how fast?
+  bmw-dashboards plugin FOLDER  in the car: write the entry for the iDrive menu there
+  bmw-dashboards idrive         what that entry starts; reads iDrive's messages from its input
   bmw-dashboards --version
 
 Keys in the window: left and right turn the knob, Enter presses it, Esc goes back.
@@ -58,13 +64,18 @@ pub struct Options {
     pub seconds: Option<u64>,
     picture: Option<PathBuf>,
     after: f32,
+    folder: Option<PathBuf>,
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
-    let mut o = Options { command: String::new(), screen: Screen::Home, mode: Mode::Comfort, engine: None, sample: None, car: None, seconds: None, picture: None, after: 0.0 };
+    let mut o = Options { command: String::new(), screen: Screen::Home, mode: Mode::Comfort, engine: None, sample: None, car: None, seconds: None, picture: None, after: 0.0, folder: None };
     while let Some(arg) = args.next() {
         if !arg.starts_with('-') && o.command.is_empty() {
             o.command = arg;
+            continue;
+        }
+        if !arg.starts_with('-') && o.command == "plugin" && o.folder.is_none() {
+            o.folder = Some(arg.into());
             continue;
         }
         if ["--help", "-h", "--version"].contains(&arg.as_str()) {
@@ -121,6 +132,8 @@ impl Options {
         let source = match (self.engine, self.sample) {
             (Some(address), _) => Source::Engine(Engine::connect(SocketAddr::new(address, 6801))),
             (None, Some(sample)) => Source::Sample(sample),
+            #[cfg(target_os = "linux")]
+            (None, None) if self.command == "idrive" => Source::Engine(Engine::search()),
             // invented values on the car's own screen must be asked for by name
             (None, None) if cfg!(target_os = "linux") => return Err("say --engine ADDRESS for live values or --sample NAME for invented ones".into()),
             (None, None) => Source::Sample(Sample::Driving),
@@ -149,6 +162,13 @@ fn run() -> Result<(), String> {
         "read" => read(&o)?,
         #[cfg(target_os = "linux")]
         "screen-test" => car::test(&o).map_err(|e| e.to_string())?,
+        #[cfg(target_os = "linux")]
+        "idrive" => {
+            car::close_idrives_files().map_err(|e| e.to_string())?;
+            car::from_idrive(o.app()?).map_err(|e| e.to_string())?;
+        }
+        #[cfg(target_arch = "arm")]
+        "plugin" => plugin::write(o.folder.as_deref().ok_or("plugin needs a FOLDER")?).map_err(|e| e.to_string())?,
         "" => {
             let mut app = o.app()?;
             if let Some(file) = &o.picture {

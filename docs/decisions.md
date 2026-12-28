@@ -7,7 +7,7 @@ Car facts, data sources and formats are in `car-log.md`, next to this file.
 - **Goal:** our own full-screen dashboards and apps on the BMW X1's screen (1280x480), next to CarPlay, not through it.
 - **Repository:** a new GitHub repository of our own. A light fork of [EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay) only for pull requests, such as making CarPlay step aside when our app opens.
 - **Main app:** Rust. A native app, not web pages. It runs as its own program and does all the drawing.
-- **iDrive plugin:** C++, as small as possible. It adds a "My Apps" entry to the iDrive menu, starts the app, and passes on car data and events (open, close, reversing) over a local socket.
+- **iDrive plugin:** as small as possible. It adds an entry to the Media/Radio menu, starts the app, and passes on car data and events (open, close, reversing) over a local socket. Changed on 2026-12-28 from C++ to Rust without a standard library: see "Choices for now" in PLAN.md.
 - **Engine data:** read from the engine computer (raw bytes plus formulas).
 - **Other car data:** gear, doors, climate, range and so on come as JSON from BMW's data service, through the plugin.
 - **Installer app:** modelled closely on the CarPlay project's desktop installer: download releases, check the car, back up, install, verify, undo, uninstall. It works over SSH with the ENET cable and uses its own file names and folders, so the two projects never touch each other.
@@ -44,7 +44,8 @@ Car facts, data sources and formats are in `car-log.md`, next to this file.
 - A plugin loads only after a full restart (`systemctl reboot`); the screen can stay black for about three minutes.
 - It runs inside iDrive, so a crash can restart the screen.
 - CarPlay's plugin uses focus ID 32753 and Android Auto's uses 32752: use another.
-- The CarPlay project builds with GCC 4.7.2 (C++11). Use the same for our plugin.
+- The CarPlay project builds with GCC 4.7.2 (C++11). Ours needs no C++ compiler.
+- Ours uses focus ID 32750 and connector ID 200; the installer checks that no other app has them.
 - Our app does not need signing to install over SSH. Signing matters only if we add updates from a USB stick.
 
 **Tools**
@@ -70,6 +71,6 @@ Car facts, data sources and formats are in `car-log.md`, next to this file.
 2. Design the first dashboard and preview it on the computer with sample data.
 3. Show a test gauge on the car's screen, started from `/tmp`, nothing installed.
 4. Connect the live engine data.
-5. Build the C++ plugin: menu entry, then the JSON data.
+5. Build the plugin: menu entry, then the JSON data.
 6. Build the installer app.
 7. Add more dashboards.

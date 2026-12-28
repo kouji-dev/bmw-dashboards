@@ -34,6 +34,10 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1
           fi
+          # the part for iDrive must ask for nothing special, and must not be able to panic (plugin/plugin.rs)
+          qemu-arm dist/bmw-dashboards plugin entry && readelf -Wd --dyn-syms entry/libBmwDashboards.so | tee names
+          grep -q 'GLOBAL DEFAULT .* pluginAppInfo' names
+          if grep -E 'NEEDED|this_can_panic|@' names; then exit 1; fi
           mv dist/bmw-dashboards "dist/bmw-dashboards-$version-armv7"
       - uses: actions/upload-artifact@v7
         with:

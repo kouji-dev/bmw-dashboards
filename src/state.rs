@@ -48,6 +48,7 @@ pub const COOLANT: Metric = Metric { label: "Coolant", unit: "°C", range: (0.0,
 pub const OIL: Metric = Metric { label: "Oil", unit: "°C", range: (0.0, 150.0), normal: Some((80.0, 120.0)), high: 130.0, get: |v| v.oil, ..NONE };
 pub const BATTERY: Metric = Metric { label: "Battery", unit: "V", digits: 1, range: (10.0, 16.0), normal: Some((12.2, 15.0)), low: 11.8, get: |v| v.battery, ..NONE };
 pub const FUEL: Metric = Metric { label: "Fuel", unit: "%", range: (0.0, 100.0), normal: Some((15.0, 100.0)), low: 8.0, get: |v| v.fuel, ..NONE };
+pub const LITRES: Metric = Metric { label: "Fuel", unit: "l", range: (0.0, 61.0), normal: Some((8.0, 61.0)), low: 5.0, get: |v| v.litres, ..NONE };
 pub const TORQUE: Metric = Metric { label: "Torque", unit: "Nm", range: (0.0, 350.0), get: |v| v.torque, ..NONE };
 pub const FUEL_USE: Metric = Metric { label: "Fuel use", unit: "l/h", digits: 1, range: (0.0, 40.0), get: |v| v.fuel_use, ..NONE };
 pub const INTAKE: Metric = Metric { label: "Intake air", unit: "°C", range: (0.0, 100.0), normal: Some((0.0, 70.0)), get: |v| v.intake, ..NONE };
@@ -75,7 +76,7 @@ pub enum Notice {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Health {
     pub what: String,
-    pub then: &'static str,
+    pub then: String,
     pub warning: bool,
     pub fine: bool,
 }
@@ -131,24 +132,34 @@ impl State {
 
     /// Home's one line: the first thing that needs attention.
     pub fn health(&self) -> Health {
-        let say = |what: &str, then, warning, fine| Health { what: what.into(), then, warning, fine };
+        let say = |what: &str, then: &str, warning, fine| Health { what: what.into(), then: then.into(), warning, fine };
         if self.values == Values::default() {
             return say("No data from the engine.", "Trying to reconnect.", false, false);
         }
-        for m in [COOLANT, OIL, BATTERY, FUEL] {
+        for m in [&COOLANT, &OIL, &BATTERY, self.fuel()] {
             let value = (m.get)(&self.values);
             if m.is_bad(value) {
                 let how = if value >= Some(m.high) { "too hot" } else { "low" };
                 return say(&format!("{} is {how}.", m.label), "Ease off and check it.", true, false);
             }
         }
-        if [COOLANT, OIL, BATTERY, FUEL].iter().any(|m| (m.get)(&self.values).is_none()) {
+        if self.values.oil.is_none() || self.values.coolant.is_none() {
             return say("Reading the engine.", "Some values are still missing.", false, false);
         }
         if self.values.oil < Some(OIL_READY) {
             return say("Engine is cold.", "Keep the revs low for now.", false, false);
         }
-        say("Ready to drive.", "Oil, coolant, battery and fuel are fine.", false, true)
+        // names only what was read
+        let read: Vec<_> = [&OIL, &COOLANT, &BATTERY, self.fuel()].iter().filter(|m| (m.get)(&self.values).is_some()).map(|m| m.label.to_lowercase()).collect();
+        let (last, first) = read.split_last().expect("oil was read");
+        let mut then = format!("{} and {last} are fine.", first.join(", "));
+        then[..1].make_ascii_uppercase();
+        say("Ready to drive.", &then, false, true)
+    }
+
+    /// The tank as this car tells it.
+    pub fn fuel(&self) -> &'static Metric {
+        if self.values.fuel.is_none() && self.values.litres.is_some() { &LITRES } else { &FUEL }
     }
 
     /// Minutes until the oil is warm, by our own estimate. `Some(0)`: it is warm.
@@ -172,7 +183,7 @@ impl State {
         [("Home", "Your X1"), ("Drive", "Speed and revs"), ("Engine", "Boost and torque"), ("Warm-up", oil), ("iDrive", "Close my apps")]
     }
 
-    /// What someone typed, in place of the knob until the iDrive plugin exists. False: close the app.
+    /// What someone typed, in place of the knob when opened from the installer. False: close the app.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn typed(&mut self, word: &str) -> bool {
         match word {
@@ -196,6 +207,25 @@ impl State {
             Some(i) => self.screen = DASHBOARDS[(i as i32 + step).rem_euclid(n) as usize],
             None => self.focus = (self.focus as i32 + step).clamp(0, MENU_CLOSE as i32) as usize,
         }
+    }
+
+    /// The knob is on this row of iDrive's own list behind us: the dashboards, then "Close".
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn row(&mut self, row: usize) {
+        let i = row.saturating_sub(1);
+        match self.screen {
+            Screen::Menu => self.focus = i.min(MENU_CLOSE),
+            _ => self.screen = DASHBOARDS[i.min(DASHBOARDS.len() - 1)],
+        }
+    }
+
+    /// The knob pressed on a row. False: close the app.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn press_row(&mut self, row: usize) -> bool {
+        self.row(row);
+        let go_on = self.press();
+        self.row(row);
+        go_on
     }
 
     /// The knob pressed. False: close the app.
@@ -241,8 +271,11 @@ mod tests {
         assert_eq!(with(|v| v.battery = Some(11.6)).health().what, "Battery is low.");
         assert_eq!(with(|v| v.oil = Some(30.0)).health().what, "Engine is cold.");
         // never "fine" about something we have not read
-        let missing = with(|v| v.fuel = None).health();
+        let missing = with(|v| v.oil = None).health();
         assert!(!missing.fine && !missing.warning);
+        assert_eq!(with(|_| {}).health().then, "Oil, coolant, battery and fuel are fine.");
+        assert_eq!(with(|v| (v.battery, v.fuel) = (None, None)).health().then, "Oil and coolant are fine.");
+        assert_eq!(with(|v| (v.fuel, v.litres) = (None, Some(4.0))).health().what, "Fuel is low.");
         assert_eq!(State::new(Mode::Sport, Screen::Home).health().what, "No data from the engine.");
     }
 

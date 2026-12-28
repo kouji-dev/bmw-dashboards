@@ -22,6 +22,8 @@ const NAME: f32 = 1.7; // seconds the name of a new mode shows
 
 pub struct App {
     pub state: State,
+    /// what BMW's data service says; the engine's own answers go before
+    pub told: Values,
     source: Source,
     canvas: Canvas,
     /// the runs of pixels with something on the canvas: most of it is empty
@@ -42,6 +44,7 @@ impl App {
         let theme = Theme::of(mode);
         Ok(Self {
             state: State::new(mode, screen),
+            told: Values::default(),
             source,
             canvas: Canvas::new(),
             runs: Vec::new(),
@@ -77,7 +80,7 @@ impl App {
         self.clock += dt;
         let mode = self.state.mode;
         let values = match &self.source {
-            Source::Engine(engine) => engine.values(),
+            Source::Engine(engine) => engine.values().or(self.told),
             // ten new values a second, about what the engine computer manages
             Source::Sample(sample) => sample.values((self.clock * 10.0).floor() / 10.0, mode),
         };
@@ -137,6 +140,12 @@ impl App {
             }
         }
         Some(&self.pixels)
+    }
+
+    /// The next picture is drawn even if nothing changed: a new window has none yet.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn forget(&mut self) {
+        self.drawn = None;
     }
 
     /// The picture after so many seconds, for looking at and for the tests.
