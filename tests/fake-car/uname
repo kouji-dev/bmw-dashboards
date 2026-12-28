@@ -1,0 +1,2 @@
+#!/bin/sh
+[ "$1" = -m ] && echo armv7l || /usr/bin/uname "$@"

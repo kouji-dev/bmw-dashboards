@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-theme="comfort">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car screen components</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../ds/cockpit/tokens.css">
+<link rel="stylesheet" href="../ds/cockpit/components/bundle.css">
+<script src="../ds/cockpit/components/bundle.js"></script>
+<script src="shared/store.js"></script>
+<script src="shared/x1-model.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.swatch{height:72px;border:1px solid var(--line)}
+th,td{padding:10px 16px 10px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+</style>
+</helmet>
+<ds-screens index="" style="height: 900px;">
+<section id="content" data-title="What each screen shows" class="page stack">
+<h2 class="title">What each screen shows</h2>
+<p class="body">Every value on the screens was read from your car on 28 December 2026 (car-log.md, section 2). It was read from a computer; reading it from the car's own screen still has to be proven.</p>
+<div style="overflow-x: auto;"><table class="body" style="width: 100%; border-collapse: collapse;">
+<thead><tr><th scope="col">Screen</th><th scope="col">What you see</th><th scope="col">Engine code</th><th scope="col">Read from your car, idling</th></tr></thead>
+<tbody>
+<tr><th scope="row">Home</th><td>Speed</td><td>0D</td><td>0</td></tr>
+<tr><th scope="row">Home</th><td>Fuel, %</td><td>2F</td><td>60</td></tr>
+<tr><th scope="row">Home</th><td>Battery, V</td><td>42</td><td>13.96</td></tr>
+<tr><th scope="row">Home</th><td>Oil, °C</td><td>5C</td><td>102</td></tr>
+<tr><th scope="row">Home</th><td>Odometer, km</td><td>A6</td><td>45 685.7</td></tr>
+<tr><th scope="row">Home</th><td>One line: ready, or what needs attention</td><td>05, 5C, 42 and 2F, compared with our limits</td><td>–</td></tr>
+<tr><th scope="row">Home, Eco Pro</th><td>Fuel, speed, fuel use only</td><td>2F, 0D, 9D</td><td>60 %, 0, 0.8 l/h</td></tr>
+<tr><th scope="row">Home</th><td>Wheels, road and effects</td><td>0D and 0C</td><td>Follow speed and revs</td></tr>
+<tr><th scope="row">Drive</th><td>Speed, engine speed</td><td>0D, 0C</td><td>0, 765.5</td></tr>
+<tr><th scope="row">Drive</th><td>Coolant, oil, fuel</td><td>05, 5C, 2F</td><td>96 °C, 102 °C, 60 %</td></tr>
+<tr><th scope="row">Engine</th><td>Boost</td><td>0B minus 33</td><td>−0.7 bar</td></tr>
+<tr><th scope="row">Engine</th><td>Torque</td><td>62 × 63</td><td>6 % of 307 = 18 Nm</td></tr>
+<tr><th scope="row">Engine</th><td>Fuel use</td><td>9D, turned into litres</td><td>0.8 l/h</td></tr>
+<tr><th scope="row">Engine</th><td>Intake air, fuel pressure</td><td>0F, 23</td><td>67 °C, 134 bar</td></tr>
+<tr><th scope="row">Warm-up</th><td>Oil and coolant since the start</td><td>5C, 05, 1F</td><td>102 °C, 96 °C, 81 min</td></tr>
+<tr><th scope="row">Warm-up</th><td>Minutes until the oil is warm</td><td>Our estimate from 5C</td><td>–</td></tr>
+</tbody></table></div>
+<h2 class="title">Not a value, but still to be confirmed</h2>
+<p class="body">The driving mode (driving.mode) has a known format, from other BMWs, and has not been read on your car. Until it is, the app stays in Comfort. Hiding for the reversing camera can use sensors.PDCStatus, which your car does send.</p>
+<h2 class="title">Left out until your car sends them</h2>
+<p class="body">Gear, range, outside temperature, G-force, doors, lights, tyre warning. BMW's software knows the names; none has been read on your car. The engine's own outside sensor (46) showed 50 °C, heated by the engine, so it is no use.</p>
+</section>
+<section id="modes" data-title="Driving modes" class="page stack">
+<h2 class="title">Three modes, three characters</h2>
+<p class="body">The car's own mode switch decides. The name of the mode passes over the car, and the effects change with it. Eco Pro also shows less and moves the camera.</p>
+<div style="overflow-x: auto;"><table class="body" style="width: 100%; border-collapse: collapse;">
+<thead><tr><th scope="col"></th><th scope="col">Eco Pro</th><th scope="col">Comfort</th><th scope="col">Sport</th></tr></thead>
+<tbody>
+<tr><th scope="row">Values on Home</th><td>3: fuel, speed, fuel use</td><td>6, and one line about the car</td><td>Same as Comfort</td></tr>
+<tr><th scope="row">Drive screen</th><td>Speed, fuel, fuel use</td><td>Two gauges, coolant, oil, fuel</td><td>Same as Comfort</td></tr>
+<tr><th scope="row">Camera</th><td>From the side, far</td><td>From the front corner</td><td>Same as Comfort</td></tr>
+<tr><th scope="row">Around the car</th><td>Nothing</td><td>Blue angular lines</td><td>Nothing: the effects have the space</td></tr>
+<tr><th scope="row">Moving</th><td>Wheels, two calm road lines</td><td>Wheels, air over the body, lights gliding over the paint</td><td>Wheels, red light streaks running faster than the road, tail-light trails, glow that follows the revs, a flash when the revs drop at a gear change</td></tr>
+</tbody></table></div>
+<p class="body">Engine and Warm-up are the same in every mode, apart from the colour and Eco Pro’s thin numbers.</p>
+<div data-theme="comfort" style="display: grid; grid-template-columns: 1fr 250px 250px; align-items: center; gap: 24px; padding: 16px 24px; background: var(--bg); color: var(--ink);"><div class="stack" style="gap: 6px;"><h3 class="message" style="margin: 0; color: var(--accent);">Comfort</h3><p class="body">Blue. Codes 2, 3 and 9. Also used while the mode is unknown.</p></div><ds-gauge metric="speed" side="left" value="88"></ds-gauge><ds-gauge metric="rpm" side="right" value="2150" limit="6500"></ds-gauge></div>
+<div data-theme="sport" style="display: grid; grid-template-columns: 1fr 250px 250px; align-items: center; gap: 24px; padding: 16px 24px; background: var(--bg); color: var(--ink);"><div class="stack" style="gap: 6px;"><h3 class="message" style="margin: 0; color: var(--accent);">Sport</h3><p class="body">Red. Codes 4 and 5 (Sport and Sport+).</p></div><ds-gauge metric="speed" side="left" value="128"></ds-gauge><ds-gauge metric="rpm" side="right" value="4600" limit="6500"></ds-gauge></div>
+<div data-theme="eco" style="display: grid; grid-template-columns: 1fr 250px 250px; align-items: center; gap: 24px; padding: 16px 24px; background: var(--bg); color: var(--ink);"><div class="stack" style="gap: 6px;"><h3 class="message" style="margin: 0; color: var(--accent);">Eco Pro</h3><p class="body">Green. Codes 7 and 8 (Eco Pro and Eco Pro+).</p></div><ds-gauge metric="speed" side="left" value="74"></ds-gauge><ds-gauge metric="rpm" side="right" value="1500" limit="6500"></ds-gauge></div>
+<p class="body">Warnings are yellow in every mode, so Sport's red never looks like a fault.</p>
+</section>
+<section id="car3d" data-title="The car in 3D" class="page stack">
+<h2 class="title">Your X1</h2>
+<ds-car style="height: 420px;"></ds-car>
+<p class="body">Drag to turn and tilt, scroll or pinch to zoom, double-click to reset. Click a light to switch the lights. On Home, the bonnet opens Engine and a wheel opens Drive. Keys: arrows, plus, minus, L and 0.</p>
+<p class="body">Your X1 in Misano Blue Metallic (approximate). The badge and number plate are blank. If the model is missing or still loading, a simpler shape takes its place.</p>
+<h2 class="title">Try it at speed</h2>
+<ds-bench></ds-bench>
+<h2 class="title">How each effect runs on the car</h2>
+<div style="overflow-x: auto;"><table class="body" style="width: 100%; border-collapse: collapse;">
+<thead><tr><th scope="col">Effect</th><th scope="col">With the graphics chip (Rust, OpenGL ES 2)</th><th scope="col">Without it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Turning wheels</th><td>The wheel parts turn in the vertex shader</td><td>12 ready-made pictures of each wheel, laid over the car</td></tr>
+<tr><th scope="row">Wheel blur</th><td>One see-through disc per wheel</td><td>One more picture per wheel</td></tr>
+<tr><th scope="row">Road and glow</th><td>One flat surface, one shader</td><td>A few drawn lines, one ready-made glow</td></tr>
+<tr><th scope="row">Streaks, trails, airflow</th><td>About 2,000 thin triangles</td><td>Lines drawn by the processor, fewer of them</td></tr>
+<tr><th scope="row">Lights on the paint, body lean</th><td>Same shader as the paint</td><td>Left out</td></tr>
+</tbody></table></div>
+<p class="body">The shaders of this mockup are written in the language of OpenGL ES 2, so the Rust app can reuse them. Whether the chip can be used from our app is not tested yet, and it needs a different kind of build: that is step 2 of the plan. The model must also become lighter for the car, about 40,000 triangles instead of 240,000.</p>
+<p class="body">In the car there is only the iDrive knob, so no dragging. The body turns once when the app opens and never by itself while driving.</p>
+</section>
+<section id="foundations" data-title="Foundations" class="page stack">
+<h2 class="title">Colour</h2>
+<p class="body">One set of names, three driving modes. The accent is the mode.</p>
+<div class="swatches">
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--bg);"></div><span class="small">bg</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--panel);"></div><span class="small">panel</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--panel-2);"></div><span class="small">panel-2</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--line);"></div><span class="small">line</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--ink);"></div><span class="small">ink</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--ink-2);"></div><span class="small">ink-2</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--ink-3);"></div><span class="small">ink-3</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--accent);"></div><span class="small">accent</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--danger);"></div><span class="small">danger</span></div>
+<div class="stack" style="gap: 8px;"><div class="swatch" style="background: var(--zone);"></div><span class="small">zone</span></div>
+</div>
+<h2 class="title">Type on the car screen</h2>
+<p class="figure">128</p>
+<p class="value">13.9 V</p>
+<p class="message">Coolant is too hot.</p>
+<p class="label">Fuel pressure. At 24 px, capitals about 3 mm tall, this is the smallest text allowed.</p>
+</section>
+<section id="scale" data-title="Wide scale" class="page stack">
+<h2 class="title">Engine speed, warm oil</h2>
+<ds-scale metric="rpm" value="3400" limit="6500"></ds-scale>
+<h2 class="title">Engine speed, cold oil: the striped zone starts early</h2>
+<ds-scale metric="rpm" value="1150" limit="3000"></ds-scale>
+<h2 class="title">Boost, from zero in both directions</h2>
+<ds-scale metric="boost" value="-0.7"></ds-scale>
+<h2 class="title">Compact, while a warning shows</h2>
+<ds-scale metric="rpm" value="2150" limit="6500" compact=""></ds-scale>
+<h2 class="title">No data</h2>
+<ds-scale metric="rpm" value="" limit="6500"></ds-scale>
+</section>
+<section id="values" data-title="Values" class="page stack">
+<h2 class="title">Main value</h2>
+<div class="row" style="gap: 80px;"><ds-figure metric="speed" value="104"></ds-figure><ds-figure metric="speed" value=""></ds-figure></div>
+<h2 class="title">Readout: normal, warning, no data</h2>
+<div class="three"><ds-readout metric="coolant" value="96"></ds-readout><ds-readout metric="coolant" value="118"></ds-readout><ds-readout metric="coolant" value=""></ds-readout></div>
+<div class="three"><ds-readout metric="fuel" value="60"></ds-readout><ds-readout metric="fuel" value="6"></ds-readout><ds-readout metric="battery" value="11.6"></ds-readout></div>
+<p class="body">The thick part of the small scale is the normal range. The limits are proposals to confirm.</p>
+</section>
+<section id="messages" data-title="Messages" class="page stack">
+<h2 class="title">Messages</h2>
+<ds-notice kind="hot"></ds-notice>
+<ds-notice kind="lost"></ds-notice>
+</section>
+<section id="warmup-chart" data-title="Warm-up chart" class="page stack">
+<h2 class="title">Four minutes after a cold start</h2>
+<div style="width: 720px;"><ds-warmup-chart minutes="4"></ds-warmup-chart></div>
+<h2 class="title">Warm</h2>
+<div style="width: 720px;"><ds-warmup-chart minutes="13"></ds-warmup-chart></div>
+</section>
+<section id="controls" data-title="Menu and controls" class="page stack">
+<h2 class="title">Menu</h2>
+<ds-launcher></ds-launcher>
+<h2 class="title">Test bench, not part of the car</h2>
+<ds-bench></ds-bench>
+<div class="row"><ds-button>Primary</ds-button><ds-button variant="ghost">Ghost</ds-button><ds-button disabled="">Disabled</ds-button></div>
+<p class="body"><a href="car.dc.html">Back to the car screen</a></p>
+</section>
+</ds-screens>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

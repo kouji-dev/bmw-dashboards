@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMW Dashboards Installer</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <h1>BMW Dashboards</h1>
+  <p id="status" role="status">Not connected</p>
+  <button id="disconnect" class="quiet" hidden>Disconnect</button>
+</header>
+
+<div id="message" role="alert" hidden><p></p><button class="quiet" aria-label="Close this message">Close</button></div>
+
+<main>
+  <section id="connect" aria-labelledby="t-connect">
+    <h2 id="t-connect">Connect to the car</h2>
+    <ol>
+      <li>Park, put the gearbox in P and set the brake.</li>
+      <li>Plug the ENET cable into the car and this computer.</li>
+      <li>Switch the ignition on and give the screen a minute to start.</li>
+    </ol>
+    <form>
+      <label>Address <input name="address" value="169.254.1.0" autocomplete="off" spellcheck="false" required></label>
+      <label>SSH password for root <input name="password" type="password" autocomplete="off"></label>
+      <button class="main">Connect</button>
+    </form>
+    <p class="small">The password is used once and not saved. Connecting only looks: it changes nothing in the car.</p>
+  </section>
+
+  <section id="checks" aria-labelledby="t-checks" hidden>
+    <h2 id="t-checks">Checks</h2>
+    <ul></ul>
+    <button id="again" class="quiet">Check again</button>
+  </section>
+
+  <section id="versions" aria-labelledby="t-versions">
+    <h2 id="t-versions">Versions</h2>
+    <dl>
+      <dt>In the car</dt><dd id="installed">Connect to see it</dd>
+      <dt>Before that</dt><dd id="previous">Connect to see it</dd>
+      <dt>Car pictures</dt><dd><span id="pictures"></span> <button id="choose-pictures" class="link">Choose a folder</button></dd>
+    </dl>
+    <ul id="list"></ul>
+    <p id="why" class="small"></p>
+    <div class="row">
+      <button id="choose">Use a file from this computer</button>
+      <button id="refresh" class="quiet">Look for updates</button>
+    </div>
+    <div class="row end">
+      <button id="go-back" class="quiet" hidden>Go back to the version before</button>
+      <button id="remove" class="quiet danger" hidden>Remove from the car</button>
+    </div>
+  </section>
+
+  <section id="try" aria-labelledby="t-try">
+    <h2 id="t-try">Show on the car's screen</h2>
+    <p id="what-shows" class="small">Connect first.</p>
+    <form>
+      <fieldset>
+        <label>Dashboard
+          <select name="screen"><option value="home">Home</option><option value="drive">Drive</option><option value="engine">Engine</option><option value="warm-up">Warm-up</option></select></label>
+        <label>Mode
+          <select name="mode"><option value="comfort">Comfort</option><option value="sport">Sport</option><option value="eco">Eco Pro</option></select></label>
+        <label>Values
+          <select name="values"><option value="driving">Sample: driving</option><option value="idle">Sample: engine idling</option><option value="cold">Sample: cold start</option><option value="hot">Sample: too hot</option><option value="no-data">Sample: no data</option><option value="live">Live from this car</option></select></label>
+        <label>Closes after
+          <select name="seconds"><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1200">20 minutes</option></select></label>
+        <label id="gateway" hidden>Engine gateway
+          <input name="gateway" value="169.254.187.170" autocomplete="off" spellcheck="false"></label>
+      </fieldset>
+      <div class="row">
+        <button id="show" class="main">Show</button>
+        <button id="test" type="button">Test the screen's speed</button>
+        <button id="read" type="button" hidden>Read live values only</button>
+      </div>
+    </form>
+    <div id="control" hidden>
+      <div id="knob" role="group" aria-label="iDrive knob">
+        <button data-word="left" aria-label="Turn left">‹</button>
+        <button data-word="press" aria-label="Press"></button>
+        <button data-word="right" aria-label="Turn right">›</button>
+      </div>
+      <div class="row">
+        <button data-word="back">Back</button>
+        <button data-word="close">Close the dashboards</button>
+      </div>
+    </div>
+    <pre id="lines" aria-label="What the car says" tabindex="0" hidden></pre>
+  </section>
+</main>
+
+<dialog aria-labelledby="t-ask">
+  <form method="dialog">
+    <h2 id="t-ask"></h2>
+    <p id="ask-text"></p>
+    <div class="row end"><button value="no" class="quiet">Cancel</button><button value="yes" class="main"></button></div>
+  </form>
+</dialog>
+</body>
+</html>

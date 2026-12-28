@@ -1,0 +1,54 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-28T14:03:19Z"
+  },
+  "title": "BMW dashboards design",
+  "launch": {
+    "view": "canvas",
+    "page": "car"
+  },
+  "pages": [
+    {
+      "id": "car",
+      "name": "Car"
+    }
+  ],
+  "boards": {
+    "car/car.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "page": "car",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Car screen"
+    },
+    "car/car-components.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "car",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Car screen components"
+    }
+  },
+  "order": [
+    "car/car.dc.html",
+    "car/car-components.dc.html"
+  ],
+  "notes": {},
+  "designSystems": [
+    {
+      "title": "Cockpit",
+      "namespace": "cockpit",
+      "artifact": "https://claude.ai/artifact/9EaSiLZpTtJWr6PJufPzdC",
+      "version": "1798471960-5de6",
+      "copiedAt": "2026-12-28T15:32:53Z"
+    }
+  ]
+}

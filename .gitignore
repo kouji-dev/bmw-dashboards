@@ -1,0 +1,16 @@
+# The real 3D car model: licence unclear, never share
+assets/car-model/
+design/car/shared/x1-model.js
+
+# Local only: personal settings, links to private pages, and the raw log of what is inside the car
+.claude/settings.local.json
+design/.canvas.json
+docs/car-log.md
+
+# Pictures made from that model
+assets/car/x1/
+
+# Builds
+/target/
+/installer/gen/
+.worktrees/

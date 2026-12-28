@@ -1,0 +1,5 @@
+# The car: 32-bit ARM, Linux 3.12, glibc 2.15. A static musl build needs nothing from the car,
+# and Rust brings its own linker, so this works from Windows, macOS and Linux.
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"
+rustflags = ["-C", "target-cpu=cortex-a15", "-C", "target-feature=+neon"]

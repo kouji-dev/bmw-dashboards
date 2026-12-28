@@ -1,0 +1,3 @@
+<!-- @dsCard group="Home" height=150 -->
+<div style="padding: 24px; background: var(--bg);"><div style="display: flex; gap: 60px;"><ds-fact name="mode"></ds-fact><ds-fact name="fuel"></ds-fact><ds-fact name="odometer"></ds-fact></div></div>
+<script>(self.DS = self.DS || []).push(function (ds) { var s = ds.signal; ds.provide('app', { car: s({ speed: 0, fuel: 60, odometer: 45686 }), mode: s('comfort'), modes: [['comfort', 'Comfort']], health: s(['Ready to drive.', 'All fine.', 'fine']), notice: s(null), limit: s(6500), minutes: s(15), paint: '#1560b0' }); });</script>

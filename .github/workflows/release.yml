@@ -1,0 +1,56 @@
+# Tests and builds the one file the car needs: 32-bit ARM, static, for its Linux 3.12 from 2012.
+# A tag like v0.2.0 also makes a release of it, v0.2.0-beta.1 a test version. Free for public repositories.
+name: Car program
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TARGET: armv7-unknown-linux-musleabihf
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup update stable && rustup target add $TARGET
+      - run: cargo test --locked --bin bmw-dashboards
+      - run: cargo build --locked --release --target $TARGET
+      - name: It runs on the car's processor and needs nothing from its system
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy qemu-user
+          mkdir dist && cp target/$TARGET/release/bmw-dashboards dist/
+          file dist/bmw-dashboards | tee /dev/stderr | grep -q 'ELF 32-bit.*ARM.*static'
+          version=$(qemu-arm -cpu cortex-a15 dist/bmw-dashboards --version)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1
+          fi
+          mv dist/bmw-dashboards "dist/bmw-dashboards-$version-armv7"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: car
+          path: dist/
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: car
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}

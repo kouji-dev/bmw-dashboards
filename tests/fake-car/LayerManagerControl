@@ -1,0 +1,12 @@
+#!/bin/sh
+# Answers like the car's tool (docs/car-log.md) and writes down every change it is asked for.
+case "$*" in
+  "get screen 0x0") printf 'screen 0 (0x0)\n- resolution: x=1280, y=480\n- layer render order: 2147483648(0x80000000),\n' ;;
+  "get layer 0x80000000") printf 'layer 2147483648 (0x80000000)\n- visibility: 1\n- surface render order: %s\n- on screen: 0(0x0)\n' "$(cat /run/order)" ;;
+  "set layer 0x80000000 render order "*)
+    echo "$*" >> /run/layer.log
+    out=; for id in $(echo "$6" | tr ',' ' '); do out="$out$(printf '%d(0x%x), ' "$id" "$id")"; done
+    printf '%s\n' "$out" > /run/order ;;
+  "set surface "*) echo "$*" >> /run/layer.log ;;
+  *) echo "not understood: $*" >&2; exit 1 ;;
+esac

@@ -1,0 +1,55 @@
+/* Cockpit — generated from tokens.json */
+:root, [data-theme="comfort"] {
+  --bg: #060a10;
+  --panel: #0f1722;
+  --panel-2: #1b2736;
+  --line: #4f6680;
+  --ink: #f4f8fc;
+  --ink-2: #b4c3d3;
+  --ink-3: #8599ae;
+  --accent: #3d9bff;
+  --on-accent: #00101f;
+  --danger: #ffc21a;
+  --on-danger: #1a1000;
+  --zone: #e3122d;
+}
+[data-theme="sport"] {
+  --bg: #0b0605;
+  --panel: #1a0e0c;
+  --panel-2: #331a15;
+  --line: #80503f;
+  --ink: #fff6f3;
+  --ink-2: #dabcb5;
+  --ink-3: #b08a82;
+  --accent: #ff4a26;
+  --on-accent: #180300;
+}
+[data-theme="eco"] {
+  --bg: #040a08;
+  --panel: #0c1915;
+  --panel-2: #172b24;
+  --line: #467060;
+  --ink: #f2fbf7;
+  --ink-2: #b1cdc1;
+  --ink-3: #7fa393;
+  --accent: #2fd6a0;
+  --on-accent: #00140d;
+}
+:root {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 40px;
+  --r-sm: 3px;
+  --r-md: 8px;
+  --font-ui: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+}
+.figure { font-family: var(--font-ui); font-size: 184px; line-height: 0.9; font-weight: 500; }
+.value { font-family: var(--font-ui); font-size: 60px; line-height: 1.1; font-weight: 500; }
+.message { font-family: var(--font-ui); font-size: 30px; line-height: 1.2; font-weight: 600; }
+.label { font-family: var(--font-ui); font-size: 24px; line-height: 1.2; font-weight: 400; }
+.title { font-family: var(--font-ui); font-size: 26px; line-height: 1.25; font-weight: 600; }
+.body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; font-weight: 400; }
+.small { font-family: var(--font-ui); font-size: 14px; line-height: 1.4; font-weight: 400; }

@@ -1,0 +1,40 @@
+# The dashboards. The installer for the computer is a program of its own: it adds nothing to what runs in the car.
+[workspace]
+members = ["installer"]
+default-members = ["."]
+
+[package]
+name = "bmw-dashboards"
+version = "0.1.0-beta.1"
+edition = "2024"
+description = "Our own dashboards for the BMW X1's 1280 x 480 screen"
+publish = false
+
+[dependencies]
+ab_glyph = "0.2"
+png = "0.18"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+
+# handing the picture's memory to the car's window system (src/wayland.rs)
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["net"] }
+
+# the preview window on a computer
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+minifb = { version = "0.29", default-features = false }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# the preview must be fast enough to judge movement
+[profile.dev]
+opt-level = 2
+
+# the installer: small gains are not worth minutes of building
+[profile.installer]
+inherits = "release"
+lto = false
+codegen-units = 16

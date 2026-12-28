@@ -1,0 +1,39 @@
+/* Page-level CSS: reset, layout helpers, the car screen's frame. Component styles sit in bundle.js. */
+:root { color-scheme: dark; --ease: cubic-bezier(.2, .7, .2, 1); }
+/* the mode colours fade into each other */
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --panel { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --panel-2 { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --line { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --ink-2 { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --ink-3 { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #888; }
+@property --on-accent { syntax: '<color>'; inherits: true; initial-value: #888; }
+:root { transition: --bg .6s var(--ease), --panel .6s var(--ease), --panel-2 .6s var(--ease), --line .6s var(--ease), --ink .6s var(--ease), --ink-2 .6s var(--ease), --ink-3 .6s var(--ease), --accent .6s var(--ease), --on-accent .6s var(--ease); }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* Eco Pro has a lighter hand: thin numbers and gauges */
+:root, [data-theme] { --num: 500; --gauge: 26; }
+[data-theme='eco'] { --num: 300; --gauge: 10; }
+/* data-mode="eco" is only there in Eco Pro, data-mode="comfort sport" in the other two */
+:root[data-theme='comfort'] [data-mode]:not([data-mode~='comfort']), :root[data-theme='sport'] [data-mode]:not([data-mode~='sport']), :root[data-theme='eco'] [data-mode]:not([data-mode~='eco']) { display: none; }
+html { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+body { margin: 0; }
+h1, h2, p { margin: 0; }
+a { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.page { max-width: 1160px; padding: var(--sp-8); }
+.stack { display: flex; flex-direction: column; gap: var(--sp-4); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); }
+/* the car's screen, true size */
+.screen { width: 1280px; height: 480px; overflow: hidden; background: var(--bg); color: var(--ink); }
+.dash { display: grid; grid-template-columns: 480px 1fr; column-gap: 40px; height: 312px; padding: 0 var(--sp-8) var(--sp-4); }
+.quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; column-gap: 40px; }
+/* the car fills Home; the values lie over it and let the pointer through */
+.home { position: relative; height: 100%; } .home > * { position: absolute; } .home > :not(ds-car) { pointer-events: none; } .home > ds-car, .home > ds-mode-name { inset: 0; }
+.side { top: 0; bottom: 0; left: var(--sp-8); display: flex; flex-direction: column; justify-content: center; gap: 22px; width: 280px; } .side.right { left: auto; right: var(--sp-8); }
+.side.plain { top: 108px; justify-content: flex-start; } .side.plain.right { text-align: right; }
+.foot { left: 0; right: 0; bottom: 20px; justify-content: center; }
+.cockpit { display: grid; grid-template-columns: 450px 1fr 450px; flex: 1; min-height: 0; padding: 14px var(--sp-6); }
+.column { display: flex; flex-direction: column; }

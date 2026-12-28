@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-theme="comfort">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car screen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../ds/cockpit/tokens.css">
+<link rel="stylesheet" href="../ds/cockpit/components/bundle.css">
+<script src="../ds/cockpit/components/bundle.js"></script>
+<script src="shared/store.js"></script>
+<script src="shared/x1-model.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.handoff{display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 40px}
+.stage{overflow-x:auto}
+.calm{display:grid;grid-template-columns:480px 260px;justify-content:center;gap:120px;flex:1}
+</style>
+</helmet>
+<main style="min-height: 800px; background: var(--panel);">
+<div class="stage">
+<ds-screens style="width: 1280px; height: 480px;">
+<section id="home" data-title="Home" class="screen" aria-label="Home">
+<div class="home">
+<ds-car full=""></ds-car>
+<svg data-mode="comfort" aria-hidden="true" viewBox="0 0 1280 480" style="inset: 0; width: 1280px; height: 480px; fill: none; stroke: var(--accent); stroke-width: 3; opacity: .55;"><path d="M452 22 L372 22 L282 212 L372 402 L452 402"></path><path d="M828 22 L908 22 L998 212 L908 402 L828 402"></path></svg>
+<div class="side" data-mode="comfort sport"><ds-fact name="mode"></ds-fact><ds-fact name="fuel"></ds-fact><ds-fact name="battery"></ds-fact></div>
+<div class="side right" data-mode="comfort sport" style="width: 210px;"><ds-fact name="speed"></ds-fact><ds-fact name="oil"></ds-fact><ds-fact name="odometer"></ds-fact></div>
+<ds-fact class="foot" data-mode="comfort sport" name="health"></ds-fact>
+<div class="side plain" data-mode="eco"><ds-fact name="fuel" big=""></ds-fact></div>
+<div class="side plain right" data-mode="eco"><ds-fact name="speed" big=""></ds-fact><ds-fact name="use"></ds-fact></div>
+<ds-fact class="foot" data-mode="eco" name="health" quiet=""></ds-fact>
+<ds-mode-name></ds-mode-name>
+</div>
+</section>
+<section id="drive" data-title="Drive" class="screen" aria-label="Drive">
+<div class="column" style="height: 480px;">
+<ds-notice></ds-notice>
+<div class="cockpit" data-mode="comfort sport">
+<ds-gauge metric="speed" side="left"></ds-gauge>
+<div class="column" style="justify-content: center; padding: 0 26px;"><ds-readout metric="coolant"></ds-readout><ds-readout metric="oil"></ds-readout><ds-readout metric="fuel"></ds-readout></div>
+<ds-gauge metric="rpm" side="right"></ds-gauge>
+</div>
+<div class="calm" data-mode="eco"><ds-figure metric="speed"></ds-figure><div class="column" style="justify-content: center; gap: 28px;"><ds-fact name="fuel"></ds-fact><ds-fact name="use"></ds-fact></div></div>
+</div>
+</section>
+<section id="engine" data-title="Engine" class="screen" aria-label="Engine">
+<ds-scale metric="boost"></ds-scale>
+<ds-notice></ds-notice>
+<div class="dash">
+<ds-figure metric="boost" caption="bar of boost"></ds-figure>
+<div class="quad">
+<ds-readout metric="torque"></ds-readout>
+<ds-readout metric="use"></ds-readout>
+<ds-readout metric="intake"></ds-readout>
+<ds-readout metric="rail"></ds-readout>
+</div>
+</div>
+</section>
+<section id="warmup" data-title="Warm-up" class="screen" aria-label="Warm-up">
+<ds-scale metric="rpm"></ds-scale>
+<ds-notice></ds-notice>
+<div class="dash">
+<ds-figure metric="oil" caption="°C oil"></ds-figure>
+<ds-warmup-chart></ds-warmup-chart>
+</div>
+</section>
+<section id="menu" data-title="Menu" class="screen" aria-label="Menu">
+<ds-launcher></ds-launcher>
+</section>
+<section id="reverse" data-title="Reversing" class="screen" aria-label="Reversing">
+<div class="handoff" style="height: 480px; background: var(--panel-2);">
+<h2 class="value">BMW's camera has the screen</h2>
+<p class="message" style="font-weight: 400;">Our app hides as soon as reverse is selected, and comes back after.</p>
+</div>
+</section>
+<section id="idrive" data-title="iDrive" class="screen" aria-label="iDrive">
+<div class="handoff" style="height: 480px; background: var(--panel-2);">
+<h2 class="value">iDrive has the screen</h2>
+<p class="message" style="font-weight: 400;">Press the knob on “My Apps” to come back.</p>
+</div>
+</section>
+</ds-screens>
+</div>
+<ds-bench></ds-bench>
+<p class="small" style="padding: 0 40px 24px;">Choose “Driving”, or drag the speed, then switch the driving mode: the wheels, the road and the effects follow. The car on Home: drag to turn it, scroll to zoom once you have clicked it, double-click to reset. Click the bonnet for Engine, a wheel for Drive, a light to switch the lights. <a href="car-components.dc.html">See every component</a></p>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
