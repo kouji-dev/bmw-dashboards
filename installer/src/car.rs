@@ -182,11 +182,16 @@ async fn reach(to: SocketAddr) -> Outcome<TcpStream> {
     let link_local = |ip: IpAddr| matches!(ip, IpAddr::V4(ip) if ip.is_link_local());
     let mut cable = false;
     if link_local(to.ip()) {
-        for from in if_addrs::get_if_addrs().unwrap_or_default().iter().map(|i| i.ip()).filter(|ip| link_local(*ip)) {
+        for adapter in if_addrs::get_if_addrs().unwrap_or_default().iter().filter(|i| link_local(i.ip())) {
             cable = true;
             let Ok(socket) = TcpSocket::new_v4() else { continue };
-            if socket.bind(SocketAddr::new(from, 0)).is_err() {
+            if socket.bind(SocketAddr::new(adapter.ip(), 0)).is_err() {
                 continue;
+            }
+            // a Mac may send it over the Wi-Fi even so; if this is refused, the address above still helps
+            #[cfg(target_os = "macos")]
+            if let Some(index) = adapter.index.and_then(std::num::NonZero::new) {
+                _ = socket2::SockRef::from(&socket).bind_device_by_index_v4(Some(index));
             }
             let result = timeout(PATIENCE, socket.connect(to)).await;
             closed |= refused(&result);

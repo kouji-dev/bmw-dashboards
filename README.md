@@ -10,7 +10,7 @@ Two programs, nothing else to install:
 | | What | Where |
 |---|---|---|
 | `src/` | The dashboards | In the car; in a window on Windows or a Mac |
-| `installer/` | Puts them on the car over the ENET cable | Windows (a Mac is untested) |
+| `installer/` | Puts them on the car over the ENET cable | A Mac or Windows |
 
 ## Try it on a computer
 
@@ -29,7 +29,15 @@ cargo run --release -- --help
 
 ## Put it on the car
 
-`cargo run -p bmw-installer --profile installer`. The installer is not in the releases yet, only the program for the car.
+The installer runs from this code, on a Mac or Windows; the releases hold only the program for the car. You need
+[Rust](https://rustup.rs), and on a Mac Apple's tools too (`xcode-select --install`).
+
+```
+git clone https://github.com/kouji-dev/bmw-dashboards && cd bmw-dashboards
+cargo run -p bmw-installer --profile installer
+```
+
+Do this at home first: it needs internet, and so does downloading a version for the car.
 
 1. Park (P), ignition on, ENET cable in. Connect with the SSH password of `root` that you set for CarPlay.
 2. The checks must all be good. They only look.
@@ -57,13 +65,15 @@ file is changed. The disk is made writable for the change only.
 - **The SSH password is typed each time** and never saved.
 - **Updates need internet; installing does not,** once a version is on this computer. GitHub answers 60 questions an
   hour. A new release can take a minute to appear. A release without GitHub's checksum is not listed.
-- **The installer does not update itself.**
+- **The installer does not update itself:** `git pull`, then run it again.
+- **On a Mac it has not been used with a car yet.** Its code is only checked for a Mac, from Windows.
 
 ## Your car's pictures
 
 `assets/car/x1/` holds the pictures of the real model. They are private (see PLAN.md, risks): git ignores them, no
 release contains them, and the installer copies them only from your computer to your car (*Car pictures, choose a
-folder*). Without them a plain stand-in car is shown. `node tools/export_layers.mjs x1` makes them again.
+folder*; on another computer, copy the folder there first). Without them a plain stand-in car is shown.
+`node tools/export_layers.mjs x1` makes them again.
 
 ## Develop
 

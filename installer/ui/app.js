@@ -6,7 +6,7 @@ const $ = (selector) => document.querySelector(selector);
 const PROBLEMS = {
   address: '"{}" is not an address. The screen is normally at 169.254.1.0.',
   'no-cable': 'This computer sees no cable connection. Plug the ENET cable in at both ends and switch the ignition on.',
-  'no-answer': 'Nothing answers at {}. Switch the ignition on, wait a minute and connect again.',
+  'no-answer': 'Nothing answers at {}. Switch the ignition on, wait a minute and connect again. On a Mac, the app you started this from (Terminal, for example) must also be allowed in System Settings, Privacy & Security, Local Network.',
   closed: 'The screen answers, but SSH is switched off there. Open it the way you did for CarPlay, then connect again.',
   ssh: 'SSH answered, but the connection failed: {}',
   password: 'The car refused this password for root.',
