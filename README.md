@@ -73,7 +73,9 @@ and cover BMW's own picture of it.
   Hiding in reverse is tested only against a stand-in for iDrive: try it parked first.
 - **After a new driving mode** the dashboards stay for 10 seconds without the knob, and ask iDrive for it once after 6.
   Going to Media/Radio in those seconds brings you back once. BMW's list for choosing the mode is hidden behind them.
-- **Litres of fuel come whole from the car,** so there are no decimals to show; the engine computer, in percent, has two.
+- **Fuel is shown in litres and percent.** BMW's data service sends whole litres, the engine computer percent in steps of
+  0.4; each is worked out from the other with a tank of 61 litres (`TANK` in `src/state.rs`; an sDrive has 51), not read from the car.
+  Decimals show only when the engine computer answers. Eco Pro always shows whole litres.
 - **Average use** is that of the car's trip computer, only when the car is set to l/100 km, and takes the odometer's place on
   Home. Without the car sending it, the odometer stays.
 - **Volts, boost and fuel use need the engine computer.** Whether it answers the car's own screen is not proven; the notes say

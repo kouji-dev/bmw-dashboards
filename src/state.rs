@@ -49,7 +49,9 @@ pub const COOLANT: Metric = Metric { label: "Coolant", unit: "°C", range: (0.0,
 pub const OIL: Metric = Metric { label: "Oil", unit: "°C", range: (0.0, 150.0), normal: Some((80.0, 120.0)), high: 130.0, get: |v| v.oil, ..NONE };
 pub const BATTERY: Metric = Metric { label: "Battery", unit: "V", digits: 1, range: (10.0, 16.0), normal: Some((12.2, 15.0)), low: 11.8, get: |v| v.battery, ..NONE };
 pub const FUEL: Metric = Metric { label: "Fuel", unit: "%", range: (0.0, 100.0), normal: Some((15.0, 100.0)), low: 8.0, get: |v| v.fuel, ..NONE };
-pub const LITRES: Metric = Metric { label: "Fuel", unit: "l", range: (0.0, 61.0), normal: Some((8.0, 61.0)), low: 5.0, get: |v| v.litres, ..NONE };
+/// Litres in a full tank of an X1 F48 xDrive (an sDrive has 51). Not read from the car.
+const TANK: f32 = 61.0;
+pub const LITRES: Metric = Metric { label: "Fuel", unit: "l", range: (0.0, TANK), normal: Some((8.0, TANK)), low: 5.0, get: |v| v.litres, ..NONE };
 pub const TORQUE: Metric = Metric { label: "Torque", unit: "Nm", range: (0.0, 350.0), get: |v| v.torque, ..NONE };
 pub const FUEL_USE: Metric = Metric { label: "Fuel use", unit: "l/h", digits: 1, range: (0.0, 40.0), get: |v| v.fuel_use, ..NONE };
 pub const INTAKE: Metric = Metric { label: "Intake air", unit: "°C", range: (0.0, 100.0), normal: Some((0.0, 70.0)), get: |v| v.intake, ..NONE };
@@ -59,11 +61,6 @@ impl Metric {
     pub fn is_bad(&self, value: Option<f32>) -> bool {
         value.is_some_and(|v| v >= self.high || v <= self.low)
     }
-}
-
-/// Fuel with two decimals when the car sends them; BMW's data service sends whole litres, and ".00" would be made up.
-pub fn fuel_number(value: Option<f32>) -> String {
-    number(value, if value.is_some_and(|v| v.fract() != 0.0) { 2 } else { 0 })
 }
 
 /// The value as text, a dash when there is none.
@@ -163,6 +160,14 @@ impl State {
         let mut then = format!("{} and {last} are fine.", first.join(", "));
         then[..1].make_ascii_uppercase();
         say("Ready to drive.", &then, false, true)
+    }
+
+    /// The tank in litres, and its unit with the percent. The engine computer's percent is finer than BMW's whole litres.
+    pub fn fuel_shown(&self) -> (String, String) {
+        let (percent, litres) = (self.values.fuel, self.values.litres);
+        let litres = percent.map(|p| p / 100.0 * TANK).or(litres);
+        let Some(l) = litres else { return (number(None, 0), "l".into()) };
+        (number(litres, if l.fract() == 0.0 { 0 } else { 2 }), format!("l · {:.0} %", percent.unwrap_or(l / TANK * 100.0).min(100.0)))
     }
 
     /// The tank as this car tells it.
@@ -347,6 +352,9 @@ mod tests {
         assert_eq!(number(Some(-0.7), 1), "−0.7");
         assert_eq!(number(Some(-0.04), 1), "0.0");
         assert_eq!(number(Some(13.96), 1), "14.0");
-        assert_eq!([Some(37.0), Some(59.607), None].map(fuel_number), ["37", "59.61", "–"]);
+        let shown = |fuel, litres| with(|v| (v.fuel, v.litres) = (fuel, litres)).fuel_shown();
+        assert_eq!(shown(None, Some(37.0)), ("37".into(), "l · 61 %".into()), "whole litres stay whole");
+        assert_eq!(shown(Some(59.607), Some(37.0)), ("36.36".into(), "l · 60 %".into()), "the engine is finer");
+        assert_eq!(shown(None, None), ("–".into(), "l".into()));
     }
 }

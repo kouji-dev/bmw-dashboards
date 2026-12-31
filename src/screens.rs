@@ -1,7 +1,7 @@
 //! Draws the values of each screen, with the measures of design/car/car.dc.html. The car and its effects are in scene.rs.
 
 use crate::canvas::{Align, Canvas, H, Text, W};
-use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, MENU_CLOSE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, fuel_number, number};
+use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, MENU_CLOSE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
 use crate::theme::{DANGER, ON_DANGER, Theme, ZONE};
 
 const EDGE: f32 = 40.0;
@@ -74,7 +74,7 @@ impl Pen {
         let rows = [97.1, 199.7, 302.3];
         let colored = Pen { t: Theme { ink: self.t.accent, ..self.t }, ..*self };
         colored.fact(c, EDGE, rows[0], Align::Left, "Driving mode", s.mode.name(), "");
-        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &fuel_number((s.fuel().get)(v)), s.fuel().unit);
+        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &s.fuel_shown().0, &s.fuel_shown().1);
         let (battery, unit) = if v.battery.is_none() && v.charge.is_some() { (number(v.charge, 0), "%") } else { (number(v.battery, 1), "V") };
         self.fact(c, EDGE, rows[2], Align::Left, "Battery", &battery, unit);
         self.fact(c, 1030.0, rows[0], Align::Left, "Speed", &number(v.speed, 0), "km/h");
@@ -92,7 +92,7 @@ impl Pen {
             c.text(x, y1, label, &Text::new(24.0, 400, self.t.ink_2).align(align));
             c.text(x, y2, value, &Text::new(136.0, self.weight, self.t.ink).align(align).tracking(-0.04).tabular());
         };
-        big(c, EDGE, Align::Left, &format!("Fuel, {}", s.fuel().unit), &number((s.fuel().get)(&s.values), 0));
+        big(c, EDGE, Align::Left, &format!("Fuel, {}", s.fuel_shown().1), s.fuel_shown().0.split('.').next().unwrap());
         big(c, RIGHT, Align::Right, "Speed, km/h", &number(s.values.speed, 0));
         let (value, unit) = fuel_use(s);
         self.fact(c, RIGHT, 285.1, Align::Right, "Fuel use", &value, unit);
@@ -164,7 +164,7 @@ impl Pen {
         if s.mode == Mode::Eco {
             self.figure(c, 210.0, middle - 106.9, &number(v.speed, 0), "km/h");
             let (value, unit) = fuel_use(s);
-            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &fuel_number((s.fuel().get)(v)), s.fuel().unit);
+            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &s.fuel_shown().0, &s.fuel_shown().1);
             self.fact(c, 810.0, middle + 14.0, Align::Left, "Fuel use", &value, unit);
             return;
         }
