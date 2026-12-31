@@ -29,13 +29,13 @@ const WAIT: u32 = 30; // seconds
 /// The numbers in BmwDashboards.xml.
 const STATE: c_uint = 10;
 const FIRST_ROW: c_uint = 20;
-const ROWS: usize = 5;
+const ROWS: usize = 6;
 /// the last row closes the dashboards, so it opens nothing
-const CLOSE: u8 = 5;
+const CLOSE: u8 = 6;
 const FOCUS: c_uint = 1;
 
 /// What we listen to. Not every car sends everything: what is missing shows as a dash.
-const NAMES: [&CStr; 10] = [
+const NAMES: [&CStr; 13] = [
     c"driving.gear",
     c"sensors.PDCStatus",
     c"driving.speedActual",
@@ -45,6 +45,10 @@ const NAMES: [&CStr; 10] = [
     c"sensors.fuel",
     c"driving.odometer",
     c"driving.mode",
+    // not shown yet: the notes tell whether this car sends them, and in which form
+    c"sensors.temperatureExterior",
+    c"sensors.doors",
+    c"controls.lights",
     c"hmi.graphicalContext", // which screen of iDrive is open; the last one, see `listen`
 ];
 const SCREEN: usize = NAMES.len() - 1;
@@ -417,7 +421,7 @@ extern "C" fn listen(_: Pointer) {
         return;
     }
     let stubs: [extern "C" fn(Pointer, *const Text<u16>) -> bool; NAMES.len()] =
-        [value::<0>, value::<1>, value::<2>, value::<3>, value::<4>, value::<5>, value::<6>, value::<7>, value::<8>, value::<9>];
+        [value::<0>, value::<1>, value::<2>, value::<3>, value::<4>, value::<5>, value::<6>, value::<7>, value::<8>, value::<9>, value::<10>, value::<11>, value::<12>];
     for (name, stub) in NAMES.iter().zip(stubs) {
         let mut text = Text(null());
         (bmw.text)(&mut text, name.as_ptr());
@@ -451,7 +455,7 @@ extern "C" fn on_init(app: Pointer) -> bool {
         s.app = app;
         s.bmw
     }) else { return false };
-    let rows: [extern "C" fn(Pointer, *const Parcel) -> bool; ROWS] = [pressed::<1>, pressed::<2>, pressed::<3>, pressed::<4>, pressed::<5>];
+    let rows: [extern "C" fn(Pointer, *const Parcel) -> bool; ROWS] = [pressed::<1>, pressed::<2>, pressed::<3>, pressed::<4>, pressed::<5>, pressed::<6>];
     for (i, stub) in rows.into_iter().enumerate() {
         (bmw.on_action)(app, FIRST_ROW + i as c_uint, &Delegate { object: app, stub });
     }

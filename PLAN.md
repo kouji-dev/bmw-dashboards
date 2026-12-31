@@ -43,7 +43,8 @@ one has not loaded it yet.
   frame: at 30 frames a second at most 9 rad/s (the mockup, at 60, uses 17). The blur shows the rest.
 
 - **Only values read from this car are shown.** Today that is the engine list in `car-log.md`, section 2. Gear, range,
-  outside temperature, doors and lights stay out until the plugin has really received them here.
+  outside temperature, doors and lights stay out until the plugin has really received them here. It already asks for them, so
+  that the notes of one visit to the car tell.
 
 ## Tests
 
@@ -59,9 +60,9 @@ and pictures of each dashboard compared with the approved ones.
 - **If the plugin connection drops, the app hides itself.**
 - **The driving mode is not confirmed on this car;** another car with this screen refuses it. Then the app stays in Comfort.
 - **iDrive may tell the gear a little late.** For that moment the picture still covers the camera. To be measured in the car.
-- **Drawing may be too slow in the car.** Then: fewer pictures a second, or the graphics chip, whose driver needs a second
+- **Drawing may be too slow in the car.** Then: effects off (Home is then drawn only when a value changes), fewer pictures a second, or the graphics chip, whose driver needs a second
   kind of build (against the car's glibc 2.15).
-- **Effects can distract.** Try them parked and as a passenger first, with a switch to turn them off. Rules for moving
+- **Effects can distract.** Try them parked and as a passenger first; *Effects* in the menu turns them off. Rules for moving
   pictures in the driver's view differ by country; check them before using this on the road.
 - **Effects lag a little.** Speed and revs arrive about ten times a second and are smoothed, so they trail by some tenths
   of a second.

@@ -27,8 +27,9 @@ pub enum Screen {
 }
 
 pub const DASHBOARDS: [Screen; 4] = [Screen::Home, Screen::Drive, Screen::Engine, Screen::WarmUp];
-/// The menu shows the dashboards, then one entry that gives the screen back to BMW.
-pub const MENU_CLOSE: usize = DASHBOARDS.len();
+/// The menu shows the dashboards, a switch for the moving effects, and one entry that gives the screen back to BMW.
+pub const MENU_EFFECTS: usize = DASHBOARDS.len();
+pub const MENU_CLOSE: usize = MENU_EFFECTS + 1;
 
 /// A value with its range on a scale, its normal range, and where it becomes a warning.
 /// The normal ranges and warnings are proposals, not BMW figures.
@@ -92,6 +93,8 @@ pub struct State {
     pub mode: Mode,
     pub screen: Screen,
     pub focus: usize,
+    /// off: the car on Home and its road stand still, only the values change
+    pub effects: bool,
     last: Screen,
     /// minutes, oil, coolant: measured since the app started
     pub history: Vec<(f32, f32, f32)>,
@@ -99,7 +102,7 @@ pub struct State {
 
 impl State {
     pub fn new(mode: Mode, screen: Screen) -> Self {
-        Self { values: Values::default(), mode, screen, focus: 0, last: Screen::Home, history: Vec::new() }
+        Self { values: Values::default(), mode, screen, focus: 0, effects: true, last: Screen::Home, history: Vec::new() }
     }
 
     pub fn update(&mut self, values: Values) {
@@ -180,7 +183,7 @@ impl State {
             Some(oil) if oil >= OIL_READY => "Oil is warm",
             Some(_) => "Oil is cold",
         };
-        [("Home", "Your X1"), ("Drive", "Speed and revs"), ("Engine", "Boost and torque"), ("Warm-up", oil), ("iDrive", "Close my apps")]
+        [("Home", "Your X1"), ("Drive", "Speed and revs"), ("Engine", "Boost and torque"), ("Warm-up", oil), ("Effects", if self.effects { "On" } else { "Off" }), ("iDrive", "Close my apps")]
     }
 
     /// What someone typed, in place of the knob when opened from the installer. False: close the app.
@@ -209,7 +212,7 @@ impl State {
         }
     }
 
-    /// The knob is on this row of iDrive's own list behind us: the dashboards, then "Close".
+    /// The knob is on this row of iDrive's own list behind us: the same as our menu.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn row(&mut self, row: usize) {
         let i = row.saturating_sub(1);
@@ -237,6 +240,7 @@ impl State {
                 self.screen = Screen::Menu;
             }
             None if self.focus == MENU_CLOSE => return false,
+            None if self.focus == MENU_EFFECTS => self.effects = !self.effects,
             None => self.screen = DASHBOARDS[self.focus],
         }
         true
@@ -308,6 +312,14 @@ mod tests {
         assert!(s.typed("press") && s.typed("left") && s.typed("press") && s.screen == Screen::Home);
         assert!(s.typed("eco") && s.mode == Mode::Eco && s.typed("nonsense"));
         assert!(!s.typed("back") && !s.typed("close"));
+    }
+
+    #[test]
+    fn the_menu_switches_the_effects() {
+        let mut s = with(|_| {});
+        assert!(s.effects && s.press_row(1) && s.press_row(MENU_EFFECTS + 1));
+        assert!(!s.effects && s.screen == Screen::Menu && s.menu()[MENU_EFFECTS] == ("Effects", "Off"));
+        assert!(s.press() && s.effects && s.back());
     }
 
     #[test]

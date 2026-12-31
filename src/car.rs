@@ -10,8 +10,10 @@ use crate::layers;
 use crate::sample::Sample;
 use crate::state::{Mode, Screen};
 use crate::wayland::Window;
+use std::fs;
 use std::io::{self, BufRead, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
 use std::thread;
@@ -92,13 +94,16 @@ pub fn run(mut app: App, seconds: u64) -> io::Result<()> {
 /// iDrive's open files came with us when it started this program. They are not ours, and one that stays open here
 /// could keep iDrive from starting again. Must run before anything else opens a file.
 pub fn close_idrives_files() -> io::Result<()> {
-    let open: Vec<i32> = std::fs::read_dir("/proc/self/fd")?.filter_map(|f| f.ok()?.file_name().to_str()?.parse().ok()).collect();
-    for file in open.into_iter().filter(|f| *f > 2 && std::path::Path::new(&format!("/proc/self/fd/{f}")).exists()) {
+    let open: Vec<i32> = fs::read_dir("/proc/self/fd")?.filter_map(|f| f.ok()?.file_name().to_str()?.parse().ok()).collect();
+    for file in open.into_iter().filter(|f| *f > 2 && Path::new(&format!("/proc/self/fd/{f}")).exists()) {
         // SAFETY: nothing in this program has opened a file yet, so nobody here uses it
         drop(unsafe { OwnedFd::from_raw_fd(file) });
     }
     Ok(())
 }
+
+/// There while the driver has switched the effects off. In the folder of the menu entry's notes, which *Remove* deletes.
+const EFFECTS_OFF: &str = "/var/local/data/BmwDashboards/effects-off";
 
 /// Opened from the iDrive menu. Stays until the plugin hangs up, on the screen only while `Idrive::may_show` allows it.
 pub fn from_idrive(mut app: App) -> io::Result<()> {
@@ -117,6 +122,8 @@ pub fn from_idrive(mut app: App) -> io::Result<()> {
         }
     });
     check()?;
+    let mut effects = !Path::new(EFFECTS_OFF).exists();
+    app.state.effects = effects;
     let (hear, told) = mpsc::channel();
     thread::spawn(move || io::stdin().lock().lines().map_while(Result::ok).all(|line| hear.send(line).is_ok()));
     let (mut idrive, mut window, mut last, mut why) = (Idrive::default(), None, Instant::now(), Ok(()));
@@ -130,6 +137,11 @@ pub fn from_idrive(mut app: App) -> io::Result<()> {
             if !idrive.hear(&line, &mut app.state) {
                 say!("closed by the driver");
                 return Ok(());
+            }
+            if app.state.effects != effects {
+                effects = app.state.effects;
+                let kept = if effects { fs::remove_file(EFFECTS_OFF) } else { fs::write(EFFECTS_OFF, "") };
+                say!("effects {}{}", if effects { "on" } else { "off" }, kept.map_or_else(|e| format!(", for this time only: {e}"), |_| String::new()));
             }
             next = told.try_recv();
         }

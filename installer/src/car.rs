@@ -80,7 +80,7 @@ menu() {
   rm -rf $here.menu
   if $here/bmw-dashboards plugin $here.menu >/dev/null 2>&1; then chmod -R 755 $here.menu; rm -rf $plugin; mv $here.menu $plugin
   else rm -rf $plugin; fi # a version from before the menu entry
-  rm -rf /var/local/data/BmwDashboards
+  rm -f /var/local/data/BmwDashboards/starts # the driver's choice about the effects stays
 }
 "#;
 
@@ -514,6 +514,14 @@ mod fake_car {
             covered(false, "reverse gear").await;
             idrive(r#"cds driving.gear {"gear":5}"#).await;
             covered(true, "forward again").await;
+            // the switch for the effects, in our menu: it is kept
+            const CHOICE: &str = "ls /var/local/data/BmwDashboards";
+            idrive("press 1\\npress 5").await;
+            for left in (0..40).rev() {
+                if shell(&car, CHOICE).await.contains("effects-off") { break }
+                assert!(left > 0, "{}", car.notes().await.unwrap());
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
             idrive(r#"cds hmi.graphicalContext {"graphicalContext":{"visibleContext":638}}"#).await;
             covered(false, "a call").await;
             idrive("focus 0\\nfocus 1").await;
@@ -521,7 +529,7 @@ mod fake_car {
             idrive("quit").await;
             covered(false, "iDrive has ended").await;
             let notes = car.notes().await.unwrap();
-            assert!(notes.contains(r#"driving.mode {"error":401}"#) && notes.contains("reverse gear"), "{notes}");
+            assert!(notes.contains(r#"driving.mode {"error":401}"#) && notes.contains("effects off\n") && notes.contains("reverse gear"), "{notes}");
             tokio::time::sleep(Duration::from_secs(1)).await;
             assert_eq!(shell(&car, OPEN).await, "closed");
 
@@ -532,6 +540,7 @@ mod fake_car {
             car.bring(&program, &[], |_| ()).await.unwrap();
             car.install().await.unwrap();
             assert_eq!(car.look().await.unwrap().menu, "restart");
+            assert_eq!(shell(&car, CHOICE).await, "effects-off", "an update keeps the choice, but not the counted starts");
             car.restart().await.unwrap();
             tokio::time::sleep(Duration::from_secs(2)).await;
             assert_eq!(shell(&car, "cat /run/systemctl.log").await, "reboot");

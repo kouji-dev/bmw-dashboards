@@ -8,7 +8,7 @@ const LANGUAGES = {
   it: 'Italiano', pl: 'Polski', pt: 'Portugues', ru: 'Russkij',
 };
 // the numbers of BmwDashboards.xml; English everywhere, like the dashboards themselves
-const TEXTS = { 1: 'BMW Dashboards', 2: 'Home', 3: 'Drive', 4: 'Engine', 5: 'Warm-up', 6: 'Close' };
+const TEXTS = { 1: 'BMW Dashboards', 2: 'Home', 3: 'Drive', 4: 'Engine', 5: 'Warm-up', 6: 'Close', 7: 'Effects' };
 
 const u16 = (n) => Buffer.from([n & 255, n >> 8]);
 const u32 = (n, big) => { const b = Buffer.alloc(4); big ? b.writeUInt32BE(n >>> 0) : b.writeUInt32LE(n >>> 0); return b; };

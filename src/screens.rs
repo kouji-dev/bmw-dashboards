@@ -1,7 +1,7 @@
 //! Draws the values of each screen, with the measures of design/car/car.dc.html. The car and its effects are in scene.rs.
 
 use crate::canvas::{Align, Canvas, H, Text, W};
-use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
+use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, MENU_CLOSE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
 use crate::theme::{DANGER, ON_DANGER, Theme, ZONE};
 
 const EDGE: f32 = 40.0;
@@ -312,18 +312,19 @@ impl Pen {
     }
 
     fn menu(&self, c: &mut Canvas, s: &State) {
+        const WIDE: f32 = W as f32 / (MENU_CLOSE + 1) as f32;
         let t = &self.t;
         for (i, (name, note)) in s.menu().into_iter().enumerate() {
-            let (x, on) = (i as f32 * 256.0, i == s.focus);
+            let (x, on) = (i as f32 * WIDE, i == s.focus);
             if on {
-                c.rect(x, 0.0, 256.0, H as f32, t.accent);
+                c.rect(x, 0.0, WIDE, H as f32, t.accent);
             }
-            if i < 4 {
-                c.rect(x + 254.0, 0.0, 2.0, H as f32, t.line);
+            if i < MENU_CLOSE {
+                c.rect(x + WIDE - 2.0, 0.0, 2.0, H as f32, t.line);
             }
             let (y1, y2) = (c.baseline(358.3, 43.7, 38.0), c.baseline(410.0, 30.0, 24.0));
-            c.text(x + 24.0, y1, name, &Text::new(38.0, 700, if on { t.on_accent } else { t.ink }));
-            c.text(x + 24.0, y2, note, &Text::new(24.0, 400, if on { t.on_accent } else { t.ink_2 }));
+            c.text(x + 16.0, y1, name, &Text::new(38.0, 700, if on { t.on_accent } else { t.ink }));
+            c.text(x + 16.0, y2, note, &Text::new(24.0, 400, if on { t.on_accent } else { t.ink_2 }));
         }
     }
 }

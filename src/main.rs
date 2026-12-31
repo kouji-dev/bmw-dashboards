@@ -38,6 +38,7 @@ Dashboards for the BMW X1's 1280 x 480 screen.
   bmw-dashboards                show the dashboards
       --screen NAME             home (default), drive, engine, warm-up, menu
       --mode NAME               comfort (default), sport, eco
+      --effects on|off          off: the car on Home and its road stand still
       --engine ADDRESS          live values from the car's gateway, read only
       --sample NAME             invented values: driving (default), idle, cold, hot, no-data, or a speed in km/h
       --car FOLDER              pictures of the car (default: 'car' next to the program, then assets/car/x1)
@@ -58,6 +59,7 @@ pub struct Options {
     command: String,
     screen: Screen,
     mode: Mode,
+    effects: bool,
     engine: Option<IpAddr>,
     sample: Option<Sample>,
     car: Option<PathBuf>,
@@ -68,7 +70,7 @@ pub struct Options {
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
-    let mut o = Options { command: String::new(), screen: Screen::Home, mode: Mode::Comfort, engine: None, sample: None, car: None, seconds: None, picture: None, after: 0.0, folder: None };
+    let mut o = Options { command: String::new(), screen: Screen::Home, mode: Mode::Comfort, effects: true, engine: None, sample: None, car: None, seconds: None, picture: None, after: 0.0, folder: None };
     while let Some(arg) = args.next() {
         if !arg.starts_with('-') && o.command.is_empty() {
             o.command = arg;
@@ -100,6 +102,13 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
                     "comfort" => Mode::Comfort,
                     "sport" => Mode::Sport,
                     "eco" => Mode::Eco,
+                    _ => return Err(wrong()),
+                }
+            }
+            "--effects" => {
+                o.effects = match value.as_str() {
+                    "on" => true,
+                    "off" => false,
                     _ => return Err(wrong()),
                 }
             }
@@ -140,7 +149,9 @@ impl Options {
         };
         let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("car")));
         let folder = self.car.clone().or_else(|| beside.into_iter().chain([PathBuf::from("assets/car/x1")]).find(|f| f.join("layout.txt").exists()));
-        App::new(source, self.mode, self.screen, folder.as_deref()).map_err(|e| format!("cannot load the car's pictures: {e}"))
+        let mut app = App::new(source, self.mode, self.screen, folder.as_deref()).map_err(|e| format!("cannot load the car's pictures: {e}"))?;
+        app.state.effects = self.effects;
+        Ok(app)
     }
 }
 
@@ -207,7 +218,7 @@ mod tests {
         let o = parse("--screen warm-up --mode eco --sample 87.5 --seconds 5").unwrap();
         assert!((o.screen, o.mode, o.sample, o.seconds) == (Screen::WarmUp, Mode::Eco, Some(Sample::Speed(87.5)), Some(5)));
         assert!(parse("read --engine 169.254.187.170").unwrap().engine.is_some());
-        for wrong in ["--mode", "--mode fast", "--sample -4", "--sample NaN", "--seconds 0", "--engine here", "--engine 1.2.3.4 --sample idle", "--what 1"] {
+        for wrong in ["--mode", "--mode fast", "--effects maybe", "--sample -4", "--sample NaN", "--seconds 0", "--engine here", "--engine 1.2.3.4 --sample idle", "--what 1"] {
             assert!(parse(wrong).is_err(), "{wrong}");
         }
     }

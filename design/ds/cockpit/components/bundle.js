@@ -404,8 +404,8 @@ DS.expose('Cockpit');
   class Launcher extends ds.Base {
     static styles = [ds.css`
       :host { display: block; height: 480px; font-family: var(--font-ui); }
-      nav { display: grid; grid-template-columns: repeat(5, 1fr); height: 100%; }
-      button { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-8) 24px; border: 0; border-right: 2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+      nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 100%; }
+      button { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-8) 16px; border: 0; border-right: 2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
       button:last-child { border-right: 0; }
       b { font-size: 38px; line-height: 1.15; } span { font-size: 24px; line-height: 1.25; color: var(--ink-2); }
       .on { background: var(--accent); color: var(--on-accent); } .on span { color: var(--on-accent); }
@@ -725,7 +725,7 @@ DS.expose('Cockpit');
       gl.enable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const scene = model ? this._real(kit, model) : this._standIn(kit), fx = this._effects(kit, model);
 
-      const calm = matchMedia('(prefers-reduced-motion: reduce)'), fixed = this.attr('angle'), app = () => ds.use('app');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)'), calm = { get matches() { return reduced.matches || app()?.effects?.peek() === false; } }, fixed = this.attr('angle'), app = () => ds.use('app');
       const modeNow = () => { const a = app(), m = a && a.mode && a.mode.peek(); return LOOK[m] ? m : 'comfort'; };
       let mode = modeNow(); const rest = () => (fixed !== null ? { ...LOOK[mode], ang: Number(fixed) } : LOOK[mode]);
       const v = { ...rest(), lit: 0, speed: 0, travel: 0, wheel: 0, flow: 0, pitch: 0, pulse: 1, kick: 0, rev: 0 }, touch = new Map();

@@ -8,7 +8,7 @@
   // BMW's driving.mode values (car-log.md, section 3); anything unknown looks like Comfort
   const FROM_BMW = { 2: 'comfort', 3: 'comfort', 9: 'comfort', 4: 'sport', 5: 'sport', 7: 'eco', 8: 'eco' };
   const situation = ds.persisted('car:situation', 'idle'), mode = ds.persisted('car:mode', 'comfort'), held = ds.persisted('car:speed', 90);
-  const focus = ds.signal(0), t = ds.signal(0), last = ds.signal('home'), lights = ds.signal(false);
+  const focus = ds.signal(0), t = ds.signal(0), last = ds.signal('home'), lights = ds.signal(false), effects = ds.persisted('car:effects', true);
   const minutes = ds.computed(() => (situation.value === 'cold' ? Math.min(15, 1.5 + t.value * 6 / 60) : 15));
 
   // the gearbox of each mode: Sport holds the gears, Eco shifts early. KMH = km/h per 1000 rpm in each gear (sample)
@@ -53,6 +53,7 @@
     const warm = car.value.oil == null ? 'No data' : car.value.oil >= 80 ? 'Oil is warm' : 'Oil is cold';
     return [
       { name: 'Home', note: 'Your X1', go: 'home' }, { name: 'Drive', note: 'Speed and revs', go: 'drive' }, { name: 'Engine', note: 'Boost and torque', go: 'engine' }, { name: 'Warm-up', note: warm, go: 'warmup' },
+      { name: 'Effects', note: effects.value ? 'On' : 'Off', act() { effects.value = !effects.value; } },
       { name: 'iDrive', note: 'Close my apps', go: 'idrive' },
     ];
   });
@@ -62,7 +63,7 @@
   ds.provide('app', {
     car, situation, mode, health, focus, paint: '#1560b0',                 // Misano Blue Metallic, approximate
     modes: [['eco', 'Eco Pro'], ['comfort', 'Comfort'], ['sport', 'Sport']], modeFromBmw(n) { mode.value = FROM_BMW[n] ?? 'comfort'; },
-    minutes, notice, limit, menu, open: go,
+    minutes, notice, limit, menu, effects, open: go,
     lights,                                                                // only the look of the 3D car: the real lights cannot be read yet
     situations: [['idle', 'Idle'], ['drive', 'Driving'], ['cold', 'Cold start'], ['hot', 'Too hot'], ['lost', 'No data'], ['reverse', 'Reversing']],
     setSituation(s) { t.value = 0; situation.value = s; if (s === 'reverse') go('reverse'); else if (here() === 'reverse') go(last.value); },
@@ -75,7 +76,7 @@
     press() {
       const h = here();
       if (h === 'idrive') go(last.value);
-      else if (h === 'menu') { const it = menu.value[focus.value]; go(it.go); }
+      else if (h === 'menu') { const it = menu.value[focus.value]; it.act ? it.act() : go(it.go); }
       else if (DASHBOARDS.includes(h)) { last.value = h; focus.value = DASHBOARDS.indexOf(h); go('menu'); }
     },
     back() { const h = here(); if (h === 'menu') go(last.value); else if (DASHBOARDS.includes(h)) { last.value = h; go('idrive'); } },

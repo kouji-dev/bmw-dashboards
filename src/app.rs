@@ -36,7 +36,7 @@ pub struct App {
     fade: f32,
     name: f32,
     clock: f32,
-    drawn: Option<(Values, Mode, Screen, usize)>,
+    drawn: Option<(Values, Mode, Screen, usize, bool)>,
 }
 
 impl App {
@@ -89,7 +89,7 @@ impl App {
         if mode != self.mode {
             self.mode = mode;
             self.before = self.theme;
-            (self.fade, self.name) = (0.0, 0.0);
+            (self.fade, self.name) = (0.0, if self.state.effects { 0.0 } else { 1.0 });
         }
         let changing = self.fade < 1.0 || self.name < 1.0;
         self.fade = (self.fade + dt / FADE).min(1.0);
@@ -101,8 +101,9 @@ impl App {
             // a slow screen needs slower wheels, see Scene::rate
             self.scene.rate += ((1.0 / dt).clamp(10.0, 60.0) - self.scene.rate) * 0.1;
         }
+        self.scene.effects = self.state.effects;
         let moving = home && self.scene.step(&values, mode, dt);
-        let now = Some((values, mode, self.state.screen, self.state.focus));
+        let now = Some((values, mode, self.state.screen, self.state.focus, self.state.effects));
         let changed = changing || now != self.drawn;
         if !moving && !changed {
             return None;
@@ -211,6 +212,13 @@ mod tests {
         assert!(app.frame(0.01).is_none());
         app.state.turn(1);
         assert!(app.frame(0.01).is_some());
+        assert!(app.frame(0.01).is_none());
+        // at speed, too, once the effects are off
+        let mut app = App::new(Source::Sample(Sample::Speed(130.0)), Mode::Sport, Screen::Home, None).unwrap();
+        app.after(1.0);
+        assert!(app.frame(0.01).is_some());
+        app.state.effects = false;
+        app.after(4.0);
         assert!(app.frame(0.01).is_none());
     }
 }

@@ -47,13 +47,13 @@ Do this at home first: it needs internet, and so does downloading a version for 
 5. **Restart the car's screen** (the installer offers it). iDrive reads its menu only then; ignition off and on is not enough.
 
 The car gets `/opt/bmw-dashboards`, `/opt/bmw-dashboards.old`, `/opt/hmi/data/ro/Plugins/BmwDashboards` (the menu entry),
-`/var/local/data/BmwDashboards` (counts its starts) and, until the next restart, files in `/tmp`. No BMW file is changed.
+`/var/local/data/BmwDashboards` (counts its starts, keeps the choice about effects) and, until the next restart, files in `/tmp`. No BMW file is changed.
 The disk is made writable for the change only.
 
 ## In the car
 
 **Media/Radio, "BMW Dashboards"**, next to CarPlay. Turn the knob for the next dashboard, press it for the menu, choose
-*iDrive* there or press Back to leave.
+*iDrive* there or press Back to leave. *Effects* in the menu makes the car on Home and its road stand still; the values go on.
 
 | Shown | Comes from |
 |---|---|
@@ -73,6 +73,9 @@ anything of its own (a call, a warning, the driving mode).
 - **Which values this car sends is not known yet.** *Read the menu entry's notes* in the installer lists each one the first
   time it arrives, or the car's refusal. Without the driving mode the colours stay Comfort. Without the gear, the
   dashboards close as soon as the car moves.
+- **Outside temperature, doors and lights are asked for, not shown.** The notes tell whether this car sends them, and how.
+- **Effects off is kept,** also through restarts and updates, until you switch it on or *Remove*. Opened from the installer,
+  the effects always start on. The colours of a new driving mode still fade in.
 - **Back always leaves to iDrive,** also from the dashboards' own menu.
 - **Leaving keeps them ready for 30 seconds,** then they end; opening again takes a moment longer.
 - **Only this kind of iDrive:** if one of BMW's functions is missing, or another app uses our place in the menu, there is no entry.

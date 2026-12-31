@@ -335,6 +335,8 @@ pub struct Scene {
     mode: Mode,
     /// frames a second the screen can show; fewer means the wheels must turn slower to not seem to run backwards
     pub rate: f32,
+    /// off: the car and its road stand still
+    pub effects: bool,
 }
 
 impl Scene {
@@ -349,18 +351,20 @@ impl Scene {
             let (front, side) = (s.spawn(|| view(Mode::Comfort)), s.spawn(|| view(Mode::Eco)));
             (Car::load(pictures), front.join().unwrap(), side.join().unwrap())
         });
-        Ok(Self { car: car?, front, side, streaks: streaks(), motion, mode, rate: 60.0 })
+        Ok(Self { car: car?, front, side, streaks: streaks(), motion, mode, rate: 60.0, effects: true })
     }
 
     /// Moves everything on by `dt` seconds. False: nothing moves, the last picture still holds.
     pub fn step(&mut self, values: &Values, mode: Mode, dt: f32) -> bool {
+        let still = Values::default();
+        let values = if self.effects { values } else { &still };
         let m = &mut self.motion;
         if mode != self.mode {
             if (mode == Mode::Eco) != (self.mode == Mode::Eco) {
                 m.shown = 0.0;
             }
             self.mode = mode;
-            m.pulse = 0.0;
+            m.pulse = if self.effects { 0.0 } else { 1.0 };
         }
         let mut moving = false;
         let mut ease = |now: &mut f32, to: f32, speed: f32| {
@@ -662,6 +666,16 @@ mod tests {
         assert!(moved[..60].iter().any(|m| *m), "the glow follows the revs");
         assert!(!moved[200..].iter().any(|m| *m), "an idling engine must not redraw the car");
         s.step(&Values::default(), Mode::Sport, 0.1);
+    }
+
+    #[test]
+    fn without_effects_the_car_stands_still() {
+        let mut s = scene(Mode::Sport);
+        assert!(run(&mut s, Sample::Speed(130.0), Mode::Sport, 2.0).iter().all(|m| *m));
+        s.effects = false;
+        assert!(!run(&mut s, Sample::Driving, Mode::Sport, 5.0)[200..].iter().any(|m| *m));
+        s.step(&Sample::Speed(130.0).values(0.0, Mode::Comfort), Mode::Comfort, 0.01);
+        assert_eq!((s.motion.pulse, s.motion.kick, s.motion.speed), (1.0, 0.0, 0.0), "no ring of light for the new mode");
     }
 
     #[test]

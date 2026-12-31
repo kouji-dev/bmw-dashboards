@@ -6,12 +6,14 @@
 //! - `open 2`, `press 2`: the knob was pressed on this row, before or after we started
 
 use crate::engine::Values;
-use crate::state::{Mode, State};
+use crate::state::{MENU_CLOSE, Mode, State};
 
 /// iDrive numbers the screens of added apps from here. Everything below is BMW's own: a call, a warning, the menu.
 const ADDED_APPS: f32 = 50000.0;
 const REVERSE: f32 = 2.0;
 const PARKING_PICTURE: f32 = 1.0;
+/// of iDrive's list behind us, the same as our menu
+const ROWS: f32 = MENU_CLOSE as f32 + 1.0;
 
 #[derive(Default)]
 pub struct Idrive {
@@ -53,7 +55,7 @@ impl Idrive {
             },
             (Some("graphicalContext"), _) => {
                 self.screen = number(line, "visibleContext");
-                if let Some(row) = known("listIndex", 1.0, 5.0).filter(|_| self.may_show().is_ok()) {
+                if let Some(row) = known("listIndex", 1.0, ROWS).filter(|_| self.may_show().is_ok()) {
                     state.row(row as usize);
                 }
             }
@@ -89,7 +91,7 @@ impl Idrive {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{MENU_CLOSE, Screen};
+    use crate::state::{MENU_EFFECTS, Screen};
 
     fn told(lines: &[&str]) -> (Idrive, State) {
         let (mut i, mut s) = (Idrive::default(), State::new(Mode::Comfort, Screen::Home));
@@ -109,6 +111,8 @@ mod tests {
         let (i, s) = told(&[
             r#"{"speedActual":87}"#, r#"{"speedActual":65535}"#, r#"{"temperature":{"engine":255,"oil":255}}"#, r#"{"torque":-32768}"#, r#"{"mode":7}"#, r#"{"mode":15}"#,
             r#"{"error":401}"#, "", "focus", "focus x", "{", r#"{"gear""#, r#"{"odometer":}"#, r#"{"keyPosition":{"terminalStatus":10}}"#,
+            // listened to for the notes only, see plugin.rs
+            r#"{"temperatureExterior":9}"#, r#"{"doors":{"driver":1}}"#, r#"{"lights":3}"#,
         ]);
         assert_eq!((i.values, s.mode), (Values::default(), Mode::Eco));
     }
@@ -143,12 +147,14 @@ mod tests {
         let row = |n: u8| format!(r#"{{"graphicalContext":{{"visibleContext":50000,"focusIndex":110000,"listIndex":{n},"widgetType":"LT_Button_A4A"}}}}"#);
         let (mut i, mut s) = told(&["focus 1", r#"{"gear":3}"#, "open 2"]);
         assert_eq!(s.screen, Screen::Drive);
-        for (n, screen) in [(3, Screen::Engine), (4, Screen::WarmUp), (5, Screen::WarmUp), (1, Screen::Home)] {
+        for (n, screen) in [(3, Screen::Engine), (4, Screen::WarmUp), (5, Screen::WarmUp), (6, Screen::WarmUp), (1, Screen::Home)] {
             assert!(i.hear(&row(n), &mut s) && s.screen == screen, "{n}");
         }
         assert!(i.hear("press 1", &mut s) && (s.screen, s.focus) == (Screen::Menu, 0));
-        assert!(i.hear(&row(5), &mut s) && (s.screen, s.focus) == (Screen::Menu, MENU_CLOSE));
-        assert!(!i.hear("press 5", &mut s), "the last row gives the screen back");
+        assert!(i.hear(&row(5), &mut s) && (s.screen, s.focus) == (Screen::Menu, MENU_EFFECTS));
+        assert!(i.hear("press 5", &mut s) && !s.effects && s.screen == Screen::Menu);
+        assert!(i.hear(&row(6), &mut s) && s.focus == MENU_CLOSE);
+        assert!(!i.hear("press 6", &mut s), "the last row gives the screen back");
         assert!(i.hear("press 3", &mut s) && s.screen == Screen::Engine);
         // out of sight, the knob moves something else
         assert!(i.hear(r#"{"gear":2}"#, &mut s) && i.hear("press 3", &mut s) && i.hear(&row(1), &mut s));
