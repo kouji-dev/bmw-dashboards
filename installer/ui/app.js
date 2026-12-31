@@ -9,7 +9,8 @@ const PROBLEMS = {
   'no-answer': 'Nothing answers at {}. Switch the ignition on, wait a minute and connect again. On a Mac, the app you started this from (Terminal, for example) must also be allowed in System Settings, Privacy & Security, Local Network.',
   closed: 'The screen answers, but SSH is switched off there. Open it the way you did for CarPlay, then connect again.',
   ssh: 'SSH answered, but the connection failed: {}',
-  password: 'The car refused this password for root.',
+  password: 'The car refused this password for root. If it was the saved one, type the new one.',
+  safe: 'This computer\'s password safe did not answer: {}. Type the password instead.',
   lost: 'The connection to the car broke: {}. If this happened during an install, connect and check: the version before is still complete.',
   busy: 'The car is still busy with the last step. Close the dashboards first if they are open.',
   refused: 'The car stopped: {}. The version it had is still there.',
@@ -133,10 +134,22 @@ function draw() {
   const live = $('#try form').elements.values.value === 'live';
   $('#gateway').hidden = $('#read').hidden = !live;
   for (const b of [$('#show'), $('#test'), $('#read')]) b.disabled = !there || !!job;
-  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove')]) b.disabled = !!job;
+  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#forget'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove')]) b.disabled = !!job;
   $('#restart').disabled = !!job && !running; // it closes open dashboards first
   $('#notes').disabled = !on || !!job;
   $('#control').disabled = !running;
+}
+
+/** Whether the password of the car at the typed address is kept on this computer. Only the program sees the password. */
+async function known() {
+  const saved = await invoke('saved');
+  const { address, password } = $('#connect form').elements;
+  if (saved && !known.asked) address.value = saved.replace(/:22$/, '');
+  known.asked = true;
+  const yes = !!saved && saved.replace(/:22$/, '') === address.value.trim().replace(/:22$/, '');
+  password.placeholder = yes ? '•••••••• (saved)' : '';
+  $('#forget').hidden = !yes;
+  $('#kept').textContent = yes ? 'The password is kept in this computer\'s own password safe.' : 'Once it works, the password is kept in this computer\'s own password safe.';
 }
 
 async function connect(form, trust) {
@@ -144,6 +157,7 @@ async function connect(form, trust) {
     try {
       look = await invoke('connect', { address: form.address.value, password: form.password.value, trust });
       form.password.value = '';
+      await known();
     } catch (e) {
       if (e?.code !== 'other-key') throw e;
       return e;
@@ -212,6 +226,8 @@ async function find() {
 }
 
 $('#connect form').addEventListener('submit', (e) => { e.preventDefault(); connect(e.target.elements); });
+$('#connect form').elements.address.addEventListener('input', known);
+$('#forget').onclick = () => during({ text: 'Forgetting the password' }, async () => { await invoke('forget'); await known(); });
 $('#disconnect').onclick = () => during({ text: 'Disconnecting' }, async () => { await invoke('disconnect'); look = null; });
 $('#again').onclick = () => during({ text: 'Checking' }, lookAgain);
 $('#refresh').onclick = () => during({ text: 'Looking for updates' }, find);
@@ -234,4 +250,5 @@ listen('progress', (e) => { const bar = $('progress'); if (bar) bar.value = e.pa
 listen('line', (e) => { const box = $('#lines'); box.append(`${e.payload}\n`); box.scrollTop = box.scrollHeight; });
 
 draw();
+await known();
 await during({ text: 'Looking for updates' }, async () => { own = await invoke('pictures'); await find(); });

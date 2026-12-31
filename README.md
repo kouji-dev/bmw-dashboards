@@ -100,7 +100,9 @@ and cover BMW's own picture of it.
 - **If the cable or power goes during an install,** one complete version stays in the car: connect again and look. If
   only the version before is left, *Go back* puts it in place.
 - **The first connection trusts the car it finds** and remembers its key; a different key later is a question to you.
-- **The SSH password is typed each time** and never saved.
+- **The SSH password is kept after the first connection that works,** in the Keychain on a Mac or the Credential Manager on
+  Windows, for one car: the last one it was typed for. *Forget it* deletes it. Whoever uses your account on this computer
+  can then connect to your car. On a Mac the system asks again whether the app may read it after each new build.
 - **Updates need internet; installing does not,** once a version is on this computer. GitHub answers 60 questions an
   hour. A new release can take a minute to appear. A release without GitHub's checksum is not listed.
 - **The installer's window needs 1040 x 680.** With large text its two halves scroll by themselves.

@@ -13,12 +13,15 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{Mutex, mpsc};
 
-/// Kept between starts. Never the password.
+/// Kept between starts. The password is not in here but in the system's own safe, see `safe`.
 #[derive(Default, Serialize, Deserialize)]
 struct Settings {
     /// the key each car showed at the first connection
     keys: BTreeMap<String, String>,
     pictures: Option<PathBuf>,
+    /// the car whose password is in the safe
+    #[serde(default)]
+    saved: Option<String>,
 }
 
 #[derive(Default)]
@@ -53,14 +56,43 @@ fn save(folder: &Path, settings: &Settings) -> Outcome<()> {
     std::fs::create_dir_all(folder).and_then(|_| std::fs::write(folder.join("settings.json"), text)).map_err(|e| problem("disk", e))
 }
 
-/// `trust`: the new key the person has agreed to.
+/// Does something with the password's place in the system's safe. That can wait for the person to allow it.
+async fn safe<T: Send + 'static>(work: impl FnOnce(keyring::Entry) -> keyring::Result<T> + Send + 'static) -> Outcome<T> {
+    let work = || keyring::Entry::new("BMW Dashboards Installer", "root").and_then(work);
+    tokio::task::spawn_blocking(work).await.map_err(|e| problem("internal", e))?.map_err(|e| problem("safe", e))
+}
+
+/// The car whose password is known. The password itself never goes to the page.
+#[tauri::command]
+fn saved(app: AppHandle) -> Outcome<Option<String>> {
+    Ok(settings(&folder(&app)?).saved)
+}
+
+#[tauri::command]
+async fn forget(app: AppHandle) -> Outcome<()> {
+    let folder = folder(&app)?;
+    safe(|entry| match entry.delete_credential() {
+        Err(keyring::Error::NoEntry) => Ok(()),
+        other => other,
+    }).await?;
+    save(&folder, &Settings { saved: None, ..settings(&folder) })
+}
+
+/// No `password`: the saved one, only for the car it belongs to. `trust`: the new key the person has agreed to.
 #[tauri::command]
 async fn connect(app: AppHandle, state: State<'_, App>, address: String, password: String, trust: Option<String>) -> Outcome<Look> {
     let (to, folder) = (car::address(&address)?, folder(&app)?);
     let mut settings = settings(&folder);
     let known = trust.or_else(|| settings.keys.get(&to.to_string()).cloned());
+    let typed = !password.is_empty();
+    let password = if !typed && settings.saved == Some(to.to_string()) { safe(|entry| entry.get_password()).await? } else { password };
     let car = Arc::new(Car::connect(to, &password, known).await?);
-    if settings.keys.insert(to.to_string(), car.key.clone()).as_ref() != Some(&car.key) {
+    let new = settings.keys.insert(to.to_string(), car.key.clone()).as_ref() != Some(&car.key);
+    if typed {
+        // a safe that refuses must not keep anyone from their car: then it is typed again next time
+        settings.saved = safe(move |entry| entry.set_password(&password)).await.is_ok().then(|| to.to_string());
+    }
+    if new || typed {
         save(&folder, &settings)?;
     }
     let look = car.look().await?;
@@ -209,10 +241,29 @@ async fn knob(state: State<'_, App>, word: String) -> Outcome<()> {
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_system_keeps_a_password() {
+        let entry = || keyring::Entry::new("BMW Dashboards Installer test", "root").unwrap();
+        entry().set_password("pässword").unwrap();
+        let got = entry().get_password();
+        entry().delete_credential().unwrap();
+        assert_eq!(got.unwrap(), "pässword");
+        assert!(matches!(entry().get_password(), Err(keyring::Error::NoEntry)));
+    }
+
+    #[test]
+    fn settings_from_before_still_load() {
+        let old: super::Settings = serde_json::from_str(r#"{"keys":{"169.254.1.0:22":"x"},"pictures":null}"#).unwrap();
+        assert_eq!((old.keys.len(), old.saved), (1, None));
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, look, versions, download, choose_program, pictures, choose_pictures, put, go_back, remove, restart, notes, open, knob])
+        .invoke_handler(tauri::generate_handler![saved, forget, connect, disconnect, look, versions, download, choose_program, pictures, choose_pictures, put, go_back, remove, restart, notes, open, knob])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");
 }

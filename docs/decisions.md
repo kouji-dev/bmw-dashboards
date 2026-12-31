@@ -22,7 +22,7 @@ Car facts, data sources and formats are in `car-log.md`, next to this file.
 - `/` is read-only until remounted. `/var/local` is writable, but programs cannot run from it. `/tmp` is memory: good for tests, wiped by a restart.
 
 **Connection**
-- ENET cable, then SSH as root to `169.254.1.0`. The owner types the password; it is not stored here.
+- ENET cable, then SSH as root to `169.254.1.0`. The owner types the password once; the installer keeps it in the computer's own password safe (asked for on 2026-12-31). It is not stored here.
 - Engine gateway: TCP port 6801, `169.254.187.170` in the last run. Search for it each time.
 
 **Drawing**
