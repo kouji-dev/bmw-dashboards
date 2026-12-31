@@ -127,8 +127,11 @@ pub fn from_idrive(mut app: App) -> io::Result<()> {
     let (hear, told) = mpsc::channel();
     thread::spawn(move || io::stdin().lock().lines().map_while(Result::ok).all(|line| hear.send(line).is_ok()));
     let (mut idrive, mut window, mut last, mut why) = (Idrive::default(), None, Instant::now(), Ok(()));
+    let (start, mut failed) = (Instant::now(), 0);
+    say!("effects {}", if effects { "on" } else { "off" });
     loop {
         ALIVE.fetch_add(1, Ordering::Relaxed);
+        idrive.clock = start.elapsed().as_secs_f32();
         // out of sight there is nothing to do but listen
         let mut next = if window.is_some() { told.try_recv() } else {
             told.recv_timeout(Duration::from_millis(500)).map_err(|e| if e == RecvTimeoutError::Timeout { TryRecvError::Empty } else { TryRecvError::Disconnected })
@@ -159,19 +162,31 @@ pub fn from_idrive(mut app: App) -> io::Result<()> {
             window = None;
             continue;
         }
-        let window = match &mut window {
-            Some(window) => window,
-            None => {
-                app.forget();
-                last = Instant::now();
-                window.insert(Window::open()?)
-            }
-        };
+        if window.is_none() {
+            app.forget();
+            last = Instant::now();
+        }
         let dt = last.elapsed().as_secs_f32().min(0.1);
         last = Instant::now();
-        match app.frame(dt) {
-            Some(pixels) => window.show(pixels)?,
-            None => window.rest()?,
+        let mut draw = || {
+            let window = match &mut window {
+                Some(window) => window,
+                None => window.insert(Window::open()?),
+            };
+            match app.frame(dt) {
+                Some(pixels) => window.show(pixels),
+                None => window.rest(),
+            }
+        };
+        // the window system can refuse for a moment while iDrive changes its screens: that must not close us
+        match draw() {
+            Ok(()) => failed = 0,
+            Err(e) if failed < 5 => {
+                failed += 1;
+                say!("{e}: trying again");
+                window = None; // and wait for half a second, see above
+            }
+            Err(e) => return Err(e),
         }
     }
 }

@@ -1,4 +1,4 @@
-# The real 3D car model: licence unclear, never share
+# The real 3D car model, large; its pictures are in assets/car/x1, with its maker's name and licence
 assets/car-model/
 design/car/shared/x1-model.js
 
@@ -6,9 +6,6 @@ design/car/shared/x1-model.js
 .claude/settings.local.json
 design/.canvas.json
 docs/car-log.md
-
-# Pictures made from that model
-assets/car/x1/
 
 # Builds
 /target/

@@ -11,12 +11,14 @@
 <header>
   <h1>BMW Dashboards</h1>
   <p id="status" role="status">Not connected</p>
+  <button id="restart" hidden>Restart the car's screen</button>
   <button id="disconnect" class="quiet" hidden>Disconnect</button>
 </header>
 
 <div id="message" role="alert" hidden><p></p><button class="quiet" aria-label="Close this message">Close</button></div>
 
 <main>
+<div id="side">
   <section id="connect" aria-labelledby="t-connect">
     <h2 id="t-connect">Connect to the car</h2>
     <ol>
@@ -34,29 +36,29 @@
 
   <section id="checks" aria-labelledby="t-checks" hidden>
     <h2 id="t-checks">Checks</h2>
+    <button id="again" class="link">Check again</button>
     <ul></ul>
-    <button id="again" class="quiet">Check again</button>
   </section>
 
   <section id="versions" aria-labelledby="t-versions">
     <h2 id="t-versions">Versions</h2>
     <dl>
-      <dt>In the car</dt><dd id="installed">Connect to see it</dd>
-      <dt>Before that</dt><dd id="previous">Connect to see it</dd>
-      <dt>iDrive menu</dt><dd><span id="menu">Connect to see it</span> <button id="restart" class="link" hidden>Restart the car's screen</button></dd>
+      <dt class="car">In the car</dt><dd class="car" id="installed"></dd>
+      <dt class="car">Before that</dt><dd class="car" id="previous"></dd>
+      <dt class="car">iDrive menu</dt><dd class="car" id="menu"></dd>
       <dt>Car pictures</dt><dd><span id="pictures"></span> <button id="choose-pictures" class="link">Choose a folder</button></dd>
     </dl>
     <ul id="list"></ul>
     <p id="why" class="small"></p>
     <div class="row">
-      <button id="choose">Use a file from this computer</button>
+      <button id="choose">Use a file</button>
       <button id="refresh" class="quiet">Look for updates</button>
-    </div>
-    <div class="row end">
-      <button id="go-back" class="quiet" hidden>Go back to the version before</button>
-      <button id="remove" class="quiet danger" hidden>Remove from the car</button>
+      <button id="go-back" class="quiet" hidden>Go back</button>
+      <button id="remove" class="quiet danger" hidden>Remove</button>
     </div>
   </section>
+
+</div>
 
   <section id="try" aria-labelledby="t-try">
     <h2 id="t-try">Show on the car's screen</h2>
@@ -81,18 +83,18 @@
         <button id="notes" type="button">Read the menu entry's notes</button>
       </div>
     </form>
-    <div id="control" hidden>
-      <div id="knob" role="group" aria-label="iDrive knob">
-        <button data-word="left" aria-label="Turn left">‹</button>
-        <button data-word="press" aria-label="Press"></button>
-        <button data-word="right" aria-label="Turn right">›</button>
-      </div>
-      <div class="row">
+    <div id="stage">
+      <fieldset id="control" disabled aria-label="Control the dashboards">
+        <div id="knob" role="group" aria-label="iDrive knob">
+          <button data-word="left" aria-label="Turn left">‹</button>
+          <button data-word="press" aria-label="Press"></button>
+          <button data-word="right" aria-label="Turn right">›</button>
+        </div>
         <button data-word="back">Back</button>
         <button data-word="close">Close the dashboards</button>
-      </div>
+      </fieldset>
+      <pre id="lines" aria-label="What the car says" tabindex="0"></pre>
     </div>
-    <pre id="lines" aria-label="What the car says" tabindex="0" hidden></pre>
   </section>
 </main>
 

@@ -20,6 +20,15 @@ pub enum Source {
 const FADE: f32 = 0.6; // seconds from one mode's colours to the next
 const NAME: f32 = 1.7; // seconds the name of a new mode shows
 
+/// The needles run after the car's values, which come in steps, and arrive within about a quarter of a second.
+fn follow(now: &Values, to: Values, dt: f32) -> Values {
+    let ease = |now: Option<f32>, to: Option<f32>, near: f32| match (now, to) {
+        (Some(a), Some(b)) if (b - a).abs() > near => Some(a + (b - a) * (1.0 - (-dt * 12.0).exp())),
+        _ => to,
+    };
+    Values { rpm: ease(now.rpm, to.rpm, 15.0), speed: ease(now.speed, to.speed, 0.4), torque: ease(now.torque, to.torque, 2.0), boost: ease(now.boost, to.boost, 0.02), ..to }
+}
+
 pub struct App {
     pub state: State,
     /// what BMW's data service says; the engine's own answers go before
@@ -84,7 +93,8 @@ impl App {
             // ten new values a second, about what the engine computer manages
             Source::Sample(sample) => sample.values((self.clock * 10.0).floor() / 10.0, mode),
         };
-        self.state.update(values);
+        let shown = if self.state.effects { follow(&self.state.values, values, dt) } else { values };
+        self.state.update(shown);
 
         if mode != self.mode {
             self.mode = mode;
@@ -103,7 +113,7 @@ impl App {
         }
         self.scene.effects = self.state.effects;
         let moving = home && self.scene.step(&values, mode, dt);
-        let now = Some((values, mode, self.state.screen, self.state.focus, self.state.effects));
+        let now = Some((shown, mode, self.state.screen, self.state.focus, self.state.effects));
         let changed = changing || now != self.drawn;
         if !moving && !changed {
             return None;
@@ -202,10 +212,22 @@ mod tests {
     }
 
     #[test]
+    fn needles_run_after_the_values() {
+        let (from, to) = (Values { rpm: Some(1000.0), ..Values::default() }, Values { rpm: Some(3000.0), speed: Some(50.0), ..Values::default() });
+        let mut now = follow(&from, to, 0.05);
+        assert!(now.rpm > Some(1500.0) && now.rpm < Some(2500.0) && now.speed == to.speed, "{now:?}");
+        for _ in 0..20 {
+            now = follow(&now, to, 0.05);
+        }
+        assert_eq!(now, to);
+        assert_eq!(follow(&now, Values::default(), 0.05), Values::default(), "a value that is gone is gone at once");
+    }
+
+    #[test]
     fn draws_only_when_something_changes() {
-        let mut app = App::new(Source::Sample(Sample::Speed(0.0)), Mode::Comfort, Screen::Home, None).unwrap();
+        let mut app = App::new(Source::Sample(Sample::NoData), Mode::Comfort, Screen::Home, None).unwrap();
         app.after(3.0);
-        assert!(app.frame(0.01).is_none(), "parked, nothing new");
+        assert!(app.frame(0.01).is_none(), "engine off, nothing new");
         app.state.mode = Mode::Sport;
         assert!(app.frame(0.01).is_some());
         app.after(3.0);

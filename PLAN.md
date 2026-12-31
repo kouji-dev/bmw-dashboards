@@ -5,8 +5,8 @@ Our own dashboards on the BMW X1's screen (1280 × 480), next to CarPlay. The ca
 
 **Where we are (2026-12-28):** steps 0, 1, 3, 3b and 7 are done on the computer. Steps 2, 4 and 6 are written and tested
 against a pretend car. In the real one, the install and the dashboards work; the screen's speed (2), live values (4) and
-going back or removing (6) are still to be tried there. Step 5 is written and tested with a stand-in for iDrive; the real
-one has not loaded it yet.
+going back or removing (6) are still to be tried there. Step 5 opens in the real car since beta.4 (2026-12-31), with live
+speed; reverse is still to be tried.
 
 | # | Step | Needs the car | Done when |
 |---|---|---|---|
@@ -33,6 +33,8 @@ one has not loaded it yet.
   build proves that nothing in it can panic. The price: an error thrown inside BMW's own functions cannot be caught.
 - **The knob moves through a list behind the picture.** iDrive tells which row it is on, so no other source is needed.
 
+- **BMW's picture of a new driving mode (screen 1695) is covered,** the only screen of iDrive that is. It closed the dashboards
+  at each change, and they show the mode themselves. The number comes from the CarPlay project, not from this car.
 - **Colours follow `driving.mode`.** 4 and 5 are Sport, 2, 3 and 9 Comfort, 7 and 8 Eco Pro; unknown is Comfort.
 - **Sport and Comfort share one layout and one camera; only the effects differ.** Eco Pro shows three values from the
   side. See "Driving modes" and "The car in 3D" in the design.
@@ -67,9 +69,10 @@ and pictures of each dashboard compared with the approved ones.
 - **Effects lag a little.** Speed and revs arrive about ten times a second and are smoothed, so they trail by some tenths
   of a second.
 - **Pictures mean one fixed angle a view.** The car cannot be turned around on the screen.
-- **The real car model needs a licence** that allows sharing it. Until then the model and its pictures stay out of git
-  (`assets/car-model/`, `assets/car/x1/`, `design/car/shared/x1-model.js`); everything public uses the hand-made
-  stand-in. `tools/paint_car.py` paints the model, `tools/pack_car.py` packs it for the design.
+- **The real car model is published as CC BY** by its uploader (see README.md); the owner decided on 2026-12-31 to share its
+  pictures with that credit. If someone else turns out to own the model, they must go: the stand-in is still there. The
+  model itself stays out of git (`assets/car-model/`, `design/car/shared/x1-model.js`).
+  `tools/paint_car.py` paints the model, `tools/pack_car.py` packs it for the design.
 - **Read only.** Nothing is ever written to a control unit.
 - **Space:** about 600 MB free on the system disk; `/tmp` is memory and is wiped by a restart.
 - **Warning limits and the cold-oil rev limit in the design are proposals,** not BMW figures.
@@ -78,5 +81,4 @@ and pictures of each dashboard compared with the approved ones.
 ## Needed from you
 
 1. For steps 2, 4 and 6: the car parked, the ENET cable and about half an hour.
-2. Before sharing the real 3D car: a model whose licence allows it.
-3. If you want another name than `bmw-dashboards`: say so before people use it.
+2. If you want another name than `bmw-dashboards`: say so before people use it.

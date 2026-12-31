@@ -61,6 +61,11 @@ impl Metric {
     }
 }
 
+/// Fuel with two decimals when the car sends them; BMW's data service sends whole litres, and ".00" would be made up.
+pub fn fuel_number(value: Option<f32>) -> String {
+    number(value, if value.is_some_and(|v| v.fract() != 0.0) { 2 } else { 0 })
+}
+
 /// The value as text, a dash when there is none.
 pub fn number(value: Option<f32>, digits: usize) -> String {
     let text = value.map_or("–".into(), |v| format!("{v:.digits$}"));
@@ -342,5 +347,6 @@ mod tests {
         assert_eq!(number(Some(-0.7), 1), "−0.7");
         assert_eq!(number(Some(-0.04), 1), "0.0");
         assert_eq!(number(Some(13.96), 1), "14.0");
+        assert_eq!([Some(37.0), Some(59.607), None].map(fuel_number), ["37", "59.61", "–"]);
     }
 }

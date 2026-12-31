@@ -26,7 +26,15 @@ const LASTED: u32 = 20; // seconds
 /// How long the dashboards wait out of sight, so that a phone call does not mean a new start.
 const WAIT: u32 = 30; // seconds
 
+/// iDrive's own picture of a new driving mode takes the knob from us. When it has not come back by itself after so many
+/// seconds, and the driver has gone nowhere else, we ask for it.
+const BACK: u32 = 6;
+const MODE_PICTURE: &[u8] = b"\"visibleContext\":1695";
+/// Media/Radio, where iDrive may land after it
+const MEDIA: &[u8] = b"\"visibleContext\":20,";
+
 /// The numbers in BmwDashboards.xml.
+const OPEN: c_uint = 51;
 const STATE: c_uint = 10;
 const FIRST_ROW: c_uint = 20;
 const ROWS: usize = 6;
@@ -35,7 +43,7 @@ const CLOSE: u8 = 6;
 const FOCUS: c_uint = 1;
 
 /// What we listen to. Not every car sends everything: what is missing shows as a dash.
-const NAMES: [&CStr; 13] = [
+const NAMES: [&CStr; 15] = [
     c"driving.gear",
     c"sensors.PDCStatus",
     c"driving.speedActual",
@@ -44,13 +52,16 @@ const NAMES: [&CStr; 13] = [
     c"engine.torque",
     c"sensors.fuel",
     c"driving.odometer",
-    c"driving.mode",
+    c"driving.mode", // number MODE
+    c"sensors.battery",
+    c"driving.averageConsumption",
     // not shown yet: the notes tell whether this car sends them, and in which form
     c"sensors.temperatureExterior",
     c"sensors.doors",
     c"controls.lights",
     c"hmi.graphicalContext", // which screen of iDrive is open; the last one, see `listen`
 ];
+const MODE: usize = 8;
 const SCREEN: usize = NAMES.len() - 1;
 const LONGEST: usize = 1000;
 const KEPT: usize = 128;
@@ -125,6 +136,7 @@ struct Bmw {
     on_action: extern "C" fn(Pointer, c_uint, *const Delegate<Parcel>),
     on_state: extern "C" fn(Pointer, c_uint, c_uint, *const Delegate<Parcel>),
     on_value: extern "C" fn(Pointer, *mut Text<c_char>, c_uint, *const Delegate<Text<u16>>),
+    trigger: extern "C" fn(Pointer, c_uint),
     read_bool: extern "C" fn(*const Parcel, *mut bool),
     later: extern "C" fn(Pointer, *mut Runnable, c_uint),
     runnable: *const usize,
@@ -152,6 +164,7 @@ fn find() -> Option<Bmw> {
             on_action: get(c"_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE")?,
             on_state: get(c"_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE")?,
             on_value: get(c"_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE")?,
+            trigger: get(c"_ZN3bmw9PluginApp12triggerEventEj")?,
             read_bool: get(c"_ZNK3bmw6Parcel8readBoolERb")?,
             later: get(c"_ZN3bmw9PluginApp4postEPNS_8RunnableEj")?,
             runnable: get(c"_ZTVN3bmw8RunnableE")?,
@@ -170,6 +183,8 @@ struct State {
     focus: bool,
     /// seconds since the driver left our screen
     away: u32,
+    /// seconds until we ask for the knob, 0: we do not
+    back: u32,
     pid: c_int,
     /// dashboards that were told to end
     old: c_int,
@@ -190,6 +205,7 @@ static mut S: State = State {
     seconds: 0,
     focus: false,
     away: 0,
+    back: 0,
     pid: 0,
     old: 0,
     line: -1,
@@ -348,7 +364,10 @@ extern "C" fn focused(_: Pointer, parcel: *const Parcel) -> bool {
         s.look_after();
         if !on {
             s.say(&[b"focus 0"]);
-        } else if s.line >= 0 {
+            return;
+        }
+        s.back = 0;
+        if s.line >= 0 {
             s.say(&[b"focus 1"]);
         } else {
             s.start();
@@ -390,6 +409,16 @@ extern "C" fn value<const N: usize>(_: Pointer, text: *const Text<u16>) -> bool 
     }
     let Some(line) = line.get(..long).filter(|l| l.len() < LONGEST) else { return true };
     with(|s| {
+        let has = |what: &[u8]| line.windows(what.len()).any(|w| w == what);
+        let picture = N == SCREEN && has(MODE_PICTURE);
+        let new = N == MODE && s.long.get(N).is_some_and(|long| *long > 0) && s.kept.get(N).and_then(|k| k.get(1..=line.len())) != Some(line);
+        if picture || new {
+            if s.focus || s.away <= 1 || s.back > 0 {
+                s.back = BACK;
+            }
+        } else if N == SCREEN && !has(MEDIA) {
+            s.back = 0;
+        }
         if let (Some(kept), Some(size), Some(noted)) = (s.kept.get_mut(N), s.long.get_mut(N), s.noted.get_mut(N)) {
             // kept[0] stays empty, so that a length of 0 means "nothing yet"
             if let Some(to) = kept.get_mut(1..=line.len()) {
@@ -426,7 +455,7 @@ extern "C" fn listen(_: Pointer) {
         return;
     }
     let stubs: [extern "C" fn(Pointer, *const Text<u16>) -> bool; NAMES.len()] =
-        [value::<0>, value::<1>, value::<2>, value::<3>, value::<4>, value::<5>, value::<6>, value::<7>, value::<8>, value::<9>, value::<10>, value::<11>, value::<12>];
+        [value::<0>, value::<1>, value::<2>, value::<3>, value::<4>, value::<5>, value::<6>, value::<7>, value::<8>, value::<9>, value::<10>, value::<11>, value::<12>, value::<13>, value::<14>];
     for (name, stub) in NAMES.iter().zip(stubs) {
         let mut text = Text(null());
         (bmw.text)(&mut text, name.as_ptr());
@@ -438,7 +467,7 @@ extern "C" fn listen(_: Pointer) {
 
 /// Every second.
 extern "C" fn tick(_: Pointer) {
-    let (bmw, app) = with(|s| {
+    let (bmw, app, ask) = with(|s| {
         s.seconds = s.seconds.saturating_add(1);
         if s.seconds == LASTED {
             lasted();
@@ -448,9 +477,15 @@ extern "C" fn tick(_: Pointer) {
         if s.away == WAIT {
             s.hang_up();
         }
-        (s.bmw, s.app)
+        let ask = s.back == 1 && !s.focus && s.line >= 0;
+        s.back = s.back.saturating_sub(1);
+        (s.bmw, s.app, ask)
     });
     if let Some(bmw) = bmw.filter(|_| !app.is_null()) {
+        if ask {
+            note(&[b"back after a new driving mode"]);
+            (bmw.trigger)(app, OPEN);
+        }
         after(&bmw, app, unsafe { &raw mut S.tick }, 1000, tick);
     }
 }

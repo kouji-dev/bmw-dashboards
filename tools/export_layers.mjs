@@ -1,5 +1,5 @@
 // Makes the car pictures of the app with the approved design's own shaders, so both look the same.
-//   node tools/export_layers.mjs x1        → assets/car/x1       (private model, never commit)
+//   node tools/export_layers.mjs x1        → assets/car/x1       (the real model; keep its maker's name, see README.md)
 //   node tools/export_layers.mjs standin   → assets/car/standin  (the hand-made shape, free to share)
 // It prints an address: open it once in Chrome or Edge. The program ends when the last file is written.
 import http from 'node:http';

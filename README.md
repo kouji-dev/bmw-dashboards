@@ -44,7 +44,7 @@ Do this at home first: it needs internet, and so does downloading a version for 
 3. **Try first** copies a version into the car's memory and shows it; a restart of the screen removes every trace.
 4. **Install** or **Update** keeps the version before; **Go back** swaps them; **Remove** deletes everything we put there.
 
-5. **Restart the car's screen** (the installer offers it). iDrive reads its menu only then; ignition off and on is not enough.
+5. **Restart the car's screen**: the installer asks after each change, and has a button for it as long as it is connected. iDrive reads its menu only then; ignition off and on is not enough.
 
 The car gets `/opt/bmw-dashboards`, `/opt/bmw-dashboards.old`, `/opt/hmi/data/ro/Plugins/BmwDashboards` (the menu entry),
 `/var/local/data/BmwDashboards` (counts its starts, keeps the choice about effects) and, until the next restart, files in `/tmp`. No BMW file is changed.
@@ -53,21 +53,31 @@ The disk is made writable for the change only.
 ## In the car
 
 **Media/Radio, "BMW Dashboards"**, next to CarPlay. Turn the knob for the next dashboard, press it for the menu, choose
-*iDrive* there or press Back to leave. *Effects* in the menu makes the car on Home and its road stand still; the values go on.
+*iDrive* there or press Back to leave. Home moves: the road and wheels with the speed, and with the engine on in a
+standing car a slow light over the paint and the ground. *Effects* in the menu stops all of that; the values go on.
 
 | Shown | Comes from |
 |---|---|
-| Speed, revs, oil, coolant, torque, litres of fuel, odometer, driving mode | BMW's data service, inside iDrive |
-| The same faster, and battery, boost, fuel in percent, fuel use, intake air, fuel pressure, engine time | The engine computer, if it answers |
+| Speed, revs, oil, coolant, torque, litres of fuel, average use, odometer, driving mode | BMW's data service, inside iDrive |
+| Battery in percent, until the engine computer gives volts | BMW's data service, if this car sends it |
+| The same faster, and battery in volts, boost, fuel in percent, fuel use, intake air, fuel pressure, engine time | The engine computer, if it answers |
 | – | The car did not send it. Nothing is ever made up |
 
 It gets out of the way by itself: in reverse, while the parking sensors show their picture, and when iDrive opens
-anything of its own (a call, a warning, the driving mode).
+anything of its own (a call, a warning). A new driving mode is the exception: the dashboards stay, change their colours
+and cover BMW's own picture of it.
 
 ### Limits
 
-- **The menu entry has not run in a real car yet,** only in a stand-in for iDrive that has BMW's functions under the same
-  names. The dashboards themselves have (X1 F48, 2020, installed from a Mac). Try it parked first.
+- **Tried in one real car** (X1 F48, 2020, installed from a Mac): opening from the menu, speed and the driving mode work.
+  Hiding in reverse is tested only against a stand-in for iDrive: try it parked first.
+- **After a new driving mode** the dashboards stay for 10 seconds without the knob, and ask iDrive for it once after 6.
+  Going to Media/Radio in those seconds brings you back once. BMW's list for choosing the mode is hidden behind them.
+- **Litres of fuel come whole from the car,** so there are no decimals to show; the engine computer, in percent, has two.
+- **Average use** is that of the car's trip computer, only when the car is set to l/100 km, and takes the odometer's place on
+  Home. Without the car sending it, the odometer stays.
+- **Volts, boost and fuel use need the engine computer.** Whether it answers the car's own screen is not proven; the notes say
+  why it does not (`engine: ...`).
 - **It runs inside iDrive,** so a mistake in it can restart the car's screen. After five starts in a row that lasted under
   20 seconds it switches itself off; installing again switches it on. *Remove* takes it out; SSH does not depend on it.
 - **Which values this car sends is not known yet.** *Read the menu entry's notes* in the installer lists each one the first
@@ -76,6 +86,7 @@ anything of its own (a call, a warning, the driving mode).
 - **Outside temperature, doors and lights are asked for, not shown.** The notes tell whether this car sends them, and how.
 - **Effects off is kept,** also through restarts and updates, until you switch it on or *Remove*. Opened from the installer,
   the effects always start on. The colours of a new driving mode still fade in.
+- **With the engine on, Home is drawn all the time,** which keeps the processor busy; effects off ends that.
 - **Back always leaves to iDrive,** also from the dashboards' own menu.
 - **Leaving keeps them ready for 30 seconds,** then they end; opening again takes a moment longer.
 - **Only this kind of iDrive:** if one of BMW's functions is missing, or another app uses our place in the menu, there is no entry.
@@ -90,14 +101,17 @@ anything of its own (a call, a warning, the driving mode).
 - **The SSH password is typed each time** and never saved.
 - **Updates need internet; installing does not,** once a version is on this computer. GitHub answers 60 questions an
   hour. A new release can take a minute to appear. A release without GitHub's checksum is not listed.
+- **The installer's window needs 1040 x 680.** With large text its two halves scroll by themselves.
+- **Restarting ends the connection,** so the installer cannot see whether the screen came back: connect again after 4 minutes.
 - **The installer does not update itself:** `git pull`, then run it again.
 
 ## Your car's pictures
 
-`assets/car/x1/` holds the pictures of the real model. They are private (see PLAN.md, risks): git ignores them, no
-release contains them. A program built on a computer that has them carries them inside, so do not publish such a build;
-one built without them carries a plain stand-in car. *Car pictures, choose a folder* in the installer sends pictures from
-your computer to your car, and these go before the ones inside.
+`assets/car/x1/` holds the pictures of the X1, and every program carries them inside. They are made from
+["BMW X1 M- Sport 2020" by Nieve5677](https://sketchfab.com/3d-models/bmw-x1-m-sport-2020-01bda82fcc0a4d40a0afd9c21464b792),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), repainted and rendered; keep this credit when you share them.
+*Car pictures, choose a folder* in the installer sends other pictures from your computer to your car, and these go before
+the ones inside. The 3D model itself is not in git; `assets/car/standin/` is a hand-made shape for the tests.
 `node tools/export_layers.mjs x1` makes them again.
 
 ## Develop

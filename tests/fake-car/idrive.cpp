@@ -53,6 +53,7 @@ struct PluginApp {
     void addHandler(unsigned state, unsigned kind, const OnParcel&);
     void cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const OnValue&);
     void post(Runnable*, unsigned);
+    void triggerEvent(unsigned);
 };
 PluginApp::PluginApp(IDispatcher& d, BasicString<char> name, unsigned major, unsigned minor, RHMIInterfaceVersion v, const Bundle& p, const Bundle& c) {
     if (d.nothing != 11 || strcmp(name.text, "BmwDashboards") || major != 1 || minor != 0 || v != VERSION || p.nothing != 22 || c.nothing != 33) fail("constructor");
@@ -71,6 +72,13 @@ void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>& name, unsig
     if (std::string(name.text) == "driving.mode") d.stub(d.object, *reinterpret_cast<const BasicString<unsigned short>*>(&(const unsigned short* const&)none));
 }
 void PluginApp::post(Runnable* what, unsigned milliseconds) { later.push_back(std::make_pair(now() + milliseconds, what)); }
+// iDrive opens the page and gives it the focus at once
+void PluginApp::triggerEvent(unsigned event) {
+    if (!ready || event != 51) fail("only the event that opens our page");
+    puts("asked for its page");
+    Parcel p = {true, 0};
+    states.at(10).stub(states.at(10).object, p);
+}
 }  // namespace bmw
 using namespace bmw;
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The menu entry, in Media/Radio (state 20) after Bluetooth audio (2270). plugin.rs uses state 10 and actions 20 to 25.
+<!-- The menu entry, in Media/Radio (state 20) after Bluetooth audio (2270). plugin.rs uses state 10, actions 20 to 25 and event 51.
      The dashboards cover state 10; its rows are what the knob moves through behind them. Every id only once. -->
 <pluginApps>
   <pluginApp applicationType="Custom" applicationWeight="205" entryButtonFocusID="32750" insertAfterFocusID="2270" insertStateID="20" text="BMW Dashboards">
@@ -42,6 +42,9 @@
         <synonyms/>
       </textIdModel>
     </models>
+    <events>
+      <focusEvent id="51" target="10"/>
+    </events>
     <hmiStates>
       <hmiState id="10" text="BMW Dashboards" textModel="3">
         <components>

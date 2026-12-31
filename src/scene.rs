@@ -315,6 +315,9 @@ struct Motion {
     /// metres driven, seen by the effects
     travel: f32,
     flow: f32,
+    /// 1 while the engine runs in a car that stands: the light on the paint and the ring on the ground go on slowly
+    idle: f32,
+    breath: f32,
     /// radians
     wheel: f32,
     /// the flash of a gear change, from 1 down to 0
@@ -345,7 +348,7 @@ impl Scene {
             let camera = Camera::new(mode);
             View { camera, road: spots(&camera) }
         };
-        let motion = Motion { look: look(mode), speed: 0.0, rev: 0.0, travel: 0.0, flow: 0.0, wheel: 0.0, kick: 0.0, ratio: 0.0, pulse: 1.0, shown: 1.0 };
+        let motion = Motion { look: look(mode), speed: 0.0, rev: 0.0, travel: 0.0, flow: 0.0, idle: 0.0, breath: 0.0, wheel: 0.0, kick: 0.0, ratio: 0.0, pulse: 1.0, shown: 1.0 };
         // the driver is waiting for the first picture: use every core
         let (car, front, side) = std::thread::scope(|s| {
             let (front, side) = (s.spawn(|| view(Mode::Comfort)), s.spawn(|| view(Mode::Eco)));
@@ -397,6 +400,14 @@ impl Scene {
                 moving = true;
             }
         }
+        m.idle += (((rpm > 0.0 && speed < 1.0) as u8 as f32) - m.idle) * (1.0 - (-dt * 3.0).exp());
+        if m.idle > 0.01 {
+            moving = true;
+            m.travel = (m.travel + 5.0 * m.idle * dt) % 1e5;
+            m.breath = (m.breath + dt * TAU / 4.0) % TAU;
+        } else {
+            m.idle = 0.0;
+        }
         let metres = m.speed / 3.6 * dt;
         if metres > 0.0 {
             moving = true;
@@ -430,7 +441,7 @@ impl Scene {
             }
         }
         self.lights(screen, &view.camera, theme, streak, fast, |s| s.y < 0.0 && s.z < 1.95);
-        self.body(screen, road * m.look.glide * (0.25 + fast).min(1.0));
+        self.body(screen, m.look.glide * (road * (0.25 + fast).min(1.0)).max(m.idle * 0.5));
         self.lights(screen, &view.camera, theme, streak, fast, |s| s.y >= 0.0 || s.z >= 1.95);
         let air = m.look.air * road * (0.35 + 0.65 * fast.min(1.0));
         if air > 0.01 && self.mode != Mode::Eco {
@@ -452,7 +463,7 @@ impl Scene {
         let dust = table(&|q| smooth(0.0, 0.5, q) * (1.0 - smooth(0.5, 1.0, q)) * grain);
         let wave = table(&|r| if m.pulse < 1.0 { (-((r * AWAY - m.pulse * 10.0) * 1.3).powi(2)).exp() * (1.0 - m.pulse) * 0.9 } else { 0.0 });
         let tracks: Vec<u16> = (0..TRACKS).map(|i| turn(track(i).0)).collect();
-        let ring = (0.22 * (1.0 - 0.8 * road) * 256.0) as i32;
+        let ring = (0.22 * (1.0 - 0.8 * road) * (1.0 + 0.6 * m.idle * m.breath.sin()) * 256.0) as i32;
         let below = (m.look.under * (0.30 + 0.55 * (m.rev + m.kick * 0.5).min(1.4)) * 256.0) as i32;
         let line = (marks * m.look.solid * 256.0) as i32;
         let (dash_at, rail_at) = (turn(1.0 / 9.0), turn(1.0 / 8.0));
@@ -662,10 +673,9 @@ mod tests {
     #[test]
     fn a_parked_car_costs_nothing() {
         let mut s = scene(Mode::Sport);
-        let moved = run(&mut s, Sample::Idle, Mode::Sport, 5.0);
-        assert!(moved[..60].iter().any(|m| *m), "the glow follows the revs");
-        assert!(!moved[200..].iter().any(|m| *m), "an idling engine must not redraw the car");
-        s.step(&Values::default(), Mode::Sport, 0.1);
+        assert!(run(&mut s, Sample::Idle, Mode::Sport, 5.0).iter().all(|m| *m), "the lights go on while the engine runs");
+        assert_eq!(s.motion.wheel, 0.0);
+        assert!(!run(&mut s, Sample::NoData, Mode::Sport, 5.0)[200..].iter().any(|m| *m), "with the engine off nothing is drawn again");
     }
 
     #[test]

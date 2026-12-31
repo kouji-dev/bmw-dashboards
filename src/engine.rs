@@ -19,11 +19,15 @@ pub struct Values {
     /// the same from BMW's data service, which does not know percent
     pub litres: Option<f32>,
     pub battery: Option<f32>,
+    /// percent, from BMW's data service, which does not know volts
+    pub charge: Option<f32>,
     /// bar above the air outside
     pub boost: Option<f32>,
     pub torque: Option<f32>,
     /// litres per hour
     pub fuel_use: Option<f32>,
+    /// litres per 100 km, the average of the car's own trip computer
+    pub average: Option<f32>,
     pub intake: Option<f32>,
     /// bar
     pub rail: Option<f32>,
@@ -43,9 +47,11 @@ impl Values {
             fuel: self.fuel.or(other.fuel),
             litres: self.litres.or(other.litres),
             battery: self.battery.or(other.battery),
+            charge: self.charge.or(other.charge),
             boost: self.boost.or(other.boost),
             torque: self.torque.or(other.torque),
             fuel_use: self.fuel_use.or(other.fuel_use),
+            average: self.average.or(other.average),
             intake: self.intake.or(other.intake),
             rail: self.rail.or(other.rail),
             odometer: self.odometer.or(other.odometer),
@@ -195,7 +201,7 @@ impl Engine {
     /// For the car itself: looks for the gateway, whose address may change.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn search() -> Self {
-        Self::keep_reading(|| find("169.254.255.255:6811"))
+        Self::keep_reading(|| find("169.254.255.255:6811").or_else(|why| neighbour(&std::fs::read_to_string("/proc/net/arp")?).ok_or(why)))
     }
 
     fn keep_reading(address: impl Fn() -> io::Result<SocketAddr> + Send + 'static) -> Self {
@@ -233,6 +239,14 @@ fn find(everyone: &str) -> io::Result<SocketAddr> {
         }
     }
     Err(io::Error::other("only others answer, not the gateway"))
+}
+
+/// The gateway may not answer the question above from in here: then whoever is known on the car's network and listens
+/// where only a gateway does. `known` is Linux's own list, one line each: address, kind, flags, and so on.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn neighbour(known: &str) -> Option<SocketAddr> {
+    let addresses = known.lines().filter_map(|l| l.split_whitespace().next()?.parse::<std::net::Ipv4Addr>().ok());
+    addresses.filter(|a| a.is_link_local()).map(|a| SocketAddr::new(a.into(), 6801)).find(|a| TcpStream::connect_timeout(a, Duration::from_millis(500)).is_ok())
 }
 
 fn read_forever(address: SocketAddr, out: &Mutex<Values>) -> io::Result<std::convert::Infallible> {

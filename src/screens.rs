@@ -1,7 +1,7 @@
 //! Draws the values of each screen, with the measures of design/car/car.dc.html. The car and its effects are in scene.rs.
 
 use crate::canvas::{Align, Canvas, H, Text, W};
-use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, MENU_CLOSE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, number};
+use crate::state::{CHART_MINUTES, COOLANT, FUEL_USE, INTAKE, MENU_CLOSE, Metric, Mode, Notice, OIL, RAIL, Screen, State, TORQUE, fuel_number, number};
 use crate::theme::{DANGER, ON_DANGER, Theme, ZONE};
 
 const EDGE: f32 = 40.0;
@@ -36,10 +36,12 @@ struct Pen {
     gauge: f32,
 }
 
-/// Fuel use as it is easiest to read: per 100 km on the move, per hour at a standstill.
+/// Fuel use as it is easiest to read: per 100 km on the move, per hour at a standstill. Without the engine computer the
+/// average of the car's trip computer.
 fn fuel_use(s: &State) -> (String, &'static str) {
     match (s.values.fuel_use, s.values.speed) {
         (Some(use_), Some(speed)) if speed > 5.0 => (number(Some(use_ / speed * 100.0), 1), "l/100 km"),
+        (None, _) if s.values.average.is_some() => (number(s.values.average, 1), "l/100 km"),
         (use_, _) => (number(use_, 1), "l/h"),
     }
 }
@@ -72,11 +74,15 @@ impl Pen {
         let rows = [97.1, 199.7, 302.3];
         let colored = Pen { t: Theme { ink: self.t.accent, ..self.t }, ..*self };
         colored.fact(c, EDGE, rows[0], Align::Left, "Driving mode", s.mode.name(), "");
-        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &number((s.fuel().get)(v), 0), s.fuel().unit);
-        self.fact(c, EDGE, rows[2], Align::Left, "Battery", &number(v.battery, 1), "V");
+        self.fact(c, EDGE, rows[1], Align::Left, "Fuel", &fuel_number((s.fuel().get)(v)), s.fuel().unit);
+        let (battery, unit) = if v.battery.is_none() && v.charge.is_some() { (number(v.charge, 0), "%") } else { (number(v.battery, 1), "V") };
+        self.fact(c, EDGE, rows[2], Align::Left, "Battery", &battery, unit);
         self.fact(c, 1030.0, rows[0], Align::Left, "Speed", &number(v.speed, 0), "km/h");
         self.fact(c, 1030.0, rows[1], Align::Left, "Oil", &number(v.oil, 0), "°C");
-        self.fact(c, 1030.0, rows[2], Align::Left, "Odometer", &thousands(v.odometer), "km");
+        match v.average {
+            Some(_) => self.fact(c, 1030.0, rows[2], Align::Left, "Average use", &number(v.average, 1), "l/100 km"),
+            None => self.fact(c, 1030.0, rows[2], Align::Left, "Odometer", &thousands(v.odometer), "km"),
+        }
         self.health(c, s);
     }
 
@@ -158,7 +164,7 @@ impl Pen {
         if s.mode == Mode::Eco {
             self.figure(c, 210.0, middle - 106.9, &number(v.speed, 0), "km/h");
             let (value, unit) = fuel_use(s);
-            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &number((s.fuel().get)(v), 0), s.fuel().unit);
+            self.fact(c, 810.0, middle - 94.6, Align::Left, "Fuel", &fuel_number((s.fuel().get)(v)), s.fuel().unit);
             self.fact(c, 810.0, middle + 14.0, Align::Left, "Fuel use", &value, unit);
             return;
         }

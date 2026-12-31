@@ -22,6 +22,8 @@ fn idle() -> Values {
         fuel: Some(60.0),
         battery: Some(13.9),
         litres: None,
+        charge: None,
+        average: Some(8.1),
         boost: Some(-0.7),
         torque: Some(18.0),
         fuel_use: Some(0.8),

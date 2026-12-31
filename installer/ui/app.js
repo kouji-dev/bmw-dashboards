@@ -18,7 +18,8 @@ const PROBLEMS = {
   offline: 'GitHub cannot be reached. Versions already on this computer still work.',
   disk: 'A file on this computer cannot be read or written: {}',
   pictures: 'That folder does not hold the car pictures this program needs: {}',
-  'nothing-there': 'There is no version in the car yet. Try or install one above.',
+  'nothing-there': 'There is no version in the car yet. Try or install one on the left.',
+  restart: 'The car\'s screen refused to restart: {}',
   ended: 'The dashboards stopped with an error. The lines below say why.',
   internal: 'This should not happen: {}',
 };
@@ -42,6 +43,7 @@ let file = null; // a program picked from this computer
 let own = null; // folder with pictures of the person's car
 let job = null; // what is going on: { row, text }
 let running = false;
+let showing = null; // ends when the dashboards are closed
 
 function say(text, good = false) {
   $('#message').hidden = !text;
@@ -67,10 +69,11 @@ async function during(what, work) {
   }
 }
 
-function ask(title, text, yes) {
+function ask(title, text, yes, no = 'Cancel') {
   $('#t-ask').textContent = title;
   $('#ask-text').textContent = text;
   $('dialog button[value=yes]').textContent = yes;
+  $('dialog button[value=no]').textContent = no;
   const box = $('dialog');
   box.returnValue = 'no';
   box.showModal();
@@ -86,7 +89,7 @@ function draw() {
   const healthy = on && look.checks.every((c) => c.state === 'good');
   $('#status').textContent = job?.text ?? (on ? 'Connected' : 'Not connected');
   $('#status').classList.toggle('on', on && !job);
-  $('#disconnect').hidden = $('#checks').hidden = !on;
+  $('#disconnect').hidden = $('#restart').hidden = $('#checks').hidden = !on;
   $('#connect').hidden = on;
   $('#checks ul').replaceChildren(...(look?.checks ?? []).map((c) => {
     const li = element('li', '', { className: c.state });
@@ -94,11 +97,12 @@ function draw() {
     return li;
   }));
 
-  $('#installed').textContent = on ? look.installed ?? 'Nothing yet' : 'Connect to see it';
-  $('#previous').textContent = on ? look.previous ?? 'Nothing' : 'Connect to see it';
+  for (const e of document.querySelectorAll('.car')) e.hidden = !on;
+  $('#installed').textContent = look?.installed ?? 'Nothing yet';
+  $('#previous').textContent = look?.previous ?? 'Nothing';
   $('#pictures').textContent = own ? `Yours, from ${own}` : look?.pictures ? 'Yours, already in the car' : 'Those built into the version';
-  $('#menu').textContent = on ? MENU[look.menu] : 'Connect to see it';
-  $('#restart').hidden = !['restart', 'leftover'].includes(look?.menu);
+  $('#menu').textContent = MENU[look?.menu] ?? '';
+  $('#restart').classList.toggle('main', ['restart', 'leftover'].includes(look?.menu));
   $('#go-back').hidden = !look?.previous;
   $('#remove').hidden = !(look?.installed || look?.previous);
 
@@ -115,7 +119,8 @@ function draw() {
       element('button', 'Try first', { disabled: !healthy || !!job, onclick: () => put(r, false) }),
       element('button', word, { disabled: !healthy || !!job, className: current ? '' : 'main', onclick: () => put(r, true) }),
     );
-    if (r.notes) li.append(element('p', r.notes));
+    const notes = r.notes?.replace(/\**Full Changelog\**:.*/, '').trim();
+    if (notes) li.append(element('p', notes));
     if (job?.row === r.name) li.append(element('progress', '', { max: 1 }));
     return li;
   }));
@@ -128,9 +133,10 @@ function draw() {
   const live = $('#try form').elements.values.value === 'live';
   $('#gateway').hidden = $('#read').hidden = !live;
   for (const b of [$('#show'), $('#test'), $('#read')]) b.disabled = !there || !!job;
-  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove'), $('#restart')]) b.disabled = !!job;
+  for (const b of [$('#connect button'), $('#again'), $('#disconnect'), $('#choose'), $('#refresh'), $('#choose-pictures'), $('#go-back'), $('#remove')]) b.disabled = !!job;
+  $('#restart').disabled = !!job && !running; // it closes open dashboards first
   $('#notes').disabled = !on || !!job;
-  $('#control').hidden = !running;
+  $('#control').disabled = !running;
 }
 
 async function connect(form, trust) {
@@ -150,35 +156,53 @@ const lookAgain = async () => { look = await invoke('look'); };
 
 async function put(row, install) {
   if (install && !await ask(`Install ${row.name}?`, 'Before you start:\n• The car is parked, in P.\n• The ignition stays on and the battery is charged.\n• The cable stays in until this is done.\n\nIf the car has a version already, it is kept, so you can go back to it. No BMW file is changed; iDrive gets a new entry, "BMW Dashboards" in Media/Radio.', 'Install')) return;
-  await during({ row: row.name, text: install ? 'Installing, leave the cable in' : 'Copying to the car\'s memory' }, async () => {
+  const done = await during({ row: row.name, text: install ? 'Installing, leave the cable in' : 'Copying to the car\'s memory' }, async () => {
     if (row.version) {
       await invoke('download', { version: row.version });
       versions = versions.map((v) => (v.version === row.version ? { ...v, here: true } : v));
     }
     const result = await invoke('put', { version: row.version, file: row.file, install });
     await lookAgain();
-    say(install ? `Done: ${result}. Now restart the car's screen (above, at "iDrive menu"). Then the dashboards open from Media/Radio, "BMW Dashboards".` : 'Copied. Use "Show" below to see it on the car\'s screen.', true);
+    say(install ? `Done: ${result}. After a restart of the car's screen the dashboards open from Media/Radio, "BMW Dashboards".` : 'Copied. Use "Show" to see it on the car\'s screen.', true);
+    return true;
   });
+  if (done && install) await restart('Installed. Restart the car\'s screen now?', 'Later');
 }
 
 async function change(command, title, text, yes) {
   if (!await ask(title, text, yes)) return;
-  await during({ text: 'Changing the car, leave the cable in' }, async () => {
+  const done = await during({ text: 'Changing the car, leave the cable in' }, async () => {
     const result = await invoke(command);
     await lookAgain();
     say(`Done: ${result}.`, true);
+    return true;
   });
+  if (done) await restart('Done. Restart the car\'s screen now?', 'Later');
 }
 
 async function open(what) {
   const f = $('#try form').elements;
   if (!await ask('Is the car parked?', 'The dashboards cover the whole screen, the reversing camera too. Leave the car in P until they are closed.', 'It is parked')) return;
   $('#lines').textContent = '';
-  $('#lines').hidden = false;
   running = what === 'show';
-  await during({ text: { show: 'Dashboards are on the car\'s screen', read: 'Reading live values', 'screen-test': 'Testing the screen, about 20 seconds' }[what] }, () =>
+  showing = during({ text: { show: 'Dashboards are on the car\'s screen', read: 'Reading live values', 'screen-test': 'Testing the screen, about 20 seconds' }[what] }, () =>
     invoke('open', { what, screen: f.screen.value, mode: f.mode.value, values: f.values.value, gateway: f.gateway.value, seconds: Number(f.seconds.value) })
       .finally(() => { running = false; }));
+  await showing;
+}
+
+/** iDrive reads its menu only when the screen starts. */
+async function restart(title, no) {
+  if (!await ask(title, 'The screen stays black for up to 4 minutes: no reversing camera, no phone, no navigation. Leave the car in P with the ignition on until it is back. Then connect here again.', 'Restart now', no)) return;
+  if (running) {
+    invoke('knob', { word: 'close' });
+    await showing;
+  }
+  await during({ text: 'Restarting the car\'s screen' }, async () => {
+    await invoke('restart');
+    look = null;
+    say('The car\'s screen restarts, which takes up to 4 minutes. Then you can connect again.', true);
+  });
 }
 
 async function find() {
@@ -195,20 +219,12 @@ $('#choose').onclick = () => during({ text: 'Choosing a file' }, async () => { f
 $('#choose-pictures').onclick = () => during({ text: 'Choosing pictures' }, async () => { own = await invoke('choose_pictures'); });
 $('#go-back').onclick = () => change('go_back', `Go back to ${look.previous}?`, 'The two versions change places, so you can return the same way. Leave the car parked and the cable in.', 'Go back');
 $('#remove').onclick = () => change('remove', 'Remove the dashboards from the car?', 'Both versions and your pictures in the car are deleted. The car is then as it was before the first install; the entry in the iDrive menu goes when its screen starts again.', 'Remove');
-$('#restart').onclick = async () => {
-  if (!await ask('Restart the car\'s screen?', 'The screen stays black for up to 4 minutes: no reversing camera, no phone, no navigation. Leave the car in P with the ignition on until it is back. Then connect here again.', 'Restart')) return;
-  await during({ text: 'Restarting the car\'s screen' }, async () => {
-    await invoke('restart');
-    look = null;
-    say('The screen restarts, which takes up to 4 minutes. After that the entry is in Media/Radio, and you can connect again.', true);
-  });
-};
+$('#restart').onclick = () => restart('Restart the car\'s screen?');
 $('#notes').onclick = () => during({ text: 'Reading' }, async () => {
   $('#lines').textContent = await invoke('notes');
-  $('#lines').hidden = false;
 });
 $('#try form').addEventListener('submit', (e) => { e.preventDefault(); open('show'); });
-$('#try form').addEventListener('change', draw);
+$('#try form').addEventListener('change', (e) => { if (running && e.target.name === 'mode') invoke('knob', { word: e.target.value }); draw(); });
 $('#test').onclick = () => open('screen-test');
 $('#read').onclick = () => open('read');
 $('#control').onclick = (e) => { const word = e.target.dataset.word; if (word) invoke('knob', { word }); };

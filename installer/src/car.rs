@@ -348,9 +348,14 @@ impl Car {
     pub async fn notes(&self) -> Outcome<String> {
         self.script(&[NOTES]).await
     }
-    /// iDrive reads its menu only when it starts. The connection ends with this.
-    pub async fn restart(&self) -> Outcome<String> {
-        self.script(&[CLOSED, "sync; (sleep 1; systemctl reboot) >/dev/null 2>&1 </dev/null &\necho restarting\n"]).await
+    /// iDrive reads its menu only when it starts. In the foreground, as the CarPlay installer does it: what is left in the
+    /// background can end together with the connection, before it has done anything.
+    pub async fn restart(&self) -> Outcome<()> {
+        self.script(&["true"]).await?; // a line that is dead already is no restart
+        match self.run("sync; systemctl reboot </dev/null", b"", Duration::from_secs(20)).await {
+            Ok((code, out)) if code != 0 => Err(problem("restart", format!("{code} {}", out.trim()))),
+            _ => Ok(()), // the restart may take the connection away before the answer
+        }
     }
 
     /// Starts the dashboards; `hear` gets every line they print, `words` are typed into them. Ends with them.
@@ -514,6 +519,14 @@ mod fake_car {
             covered(false, "reverse gear").await;
             idrive(r#"cds driving.gear {"gear":5}"#).await;
             covered(true, "forward again").await;
+            // a new driving mode: we stay, and get the knob back by ourselves
+            idrive(r#"cds driving.mode {"mode":3}\ncds driving.mode {"mode":4}\nfocus 0\ncds hmi.graphicalContext {"graphicalContext":{"visibleContext":1695}}"#).await;
+            for left in (0..40).rev() {
+                assert!(shell(&car, "cat /run/order").await.contains("0x7ec10001"), "{}", car.notes().await.unwrap());
+                if shell(&car, "cat /tmp/hmi.log").await.contains("asked for its page") { break }
+                assert!(left > 0, "{}", car.notes().await.unwrap());
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
             // the switch for the effects, in our menu: it is kept
             const CHOICE: &str = "ls /var/local/data/BmwDashboards";
             idrive("press 1\\npress 5").await;
@@ -542,7 +555,6 @@ mod fake_car {
             assert_eq!(car.look().await.unwrap().menu, "restart");
             assert_eq!(shell(&car, CHOICE).await, "effects-off", "an update keeps the choice, but not the counted starts");
             car.restart().await.unwrap();
-            tokio::time::sleep(Duration::from_secs(2)).await;
             assert_eq!(shell(&car, "cat /run/systemctl.log").await, "reboot");
 
             // shown, turned to the next dashboard, closed by a word
