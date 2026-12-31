@@ -73,8 +73,6 @@ unsafe extern "C" {
     fn posix_spawnattr_setflags(how: Pointer, flags: i16) -> c_int;
     fn posix_spawnattr_setsigmask(how: Pointer, signals: *const c_void) -> c_int;
     fn posix_spawnattr_setsigdefault(how: Pointer, signals: *const c_void) -> c_int;
-    fn sigfillset(signals: Pointer) -> c_int;
-    fn sigdelset(signals: Pointer, signal: c_int) -> c_int;
     fn pthread_mutex_lock(lock: Pointer) -> c_int;
     fn pthread_mutex_unlock(lock: Pointer) -> c_int;
     /// Exists nowhere. The builds check that it is not asked for: that proves nothing in here can panic.
@@ -87,6 +85,14 @@ const O_CREAT: c_int = 0o100;
 const O_TRUNC: c_int = 0o1000;
 const O_APPEND: c_int = 0o2000;
 const O_CLOEXEC: c_int = 0o2000000;
+/// The signals that a new program gets back to normal, as a sigset_t: the lowest bit is signal 1. Not sigfillset: it also
+/// sets a signal 65, which does not exist. The car's glibc 2.15 tries that one too, fails, and ends the new program
+/// silently (code 127) before it has begun. Without 9 and 19, which cannot be set, and 32 and 33, which are glibc's own.
+const SIGNALS: [u64; 32] = {
+    let mut set = [0; 32];
+    set[0] = !(1 << (9 - 1) | 1 << (19 - 1) | 1 << (32 - 1) | 1 << (33 - 1));
+    set
+};
 
 /// Text of BMW's framework: one pointer to letters that end with a zero.
 #[repr(C)]
@@ -268,12 +274,14 @@ impl State {
     /// Clears away dashboards that have ended.
     fn look_after(&mut self) {
         // anything but "still running", also when somebody else has cleared it away
-        let ended = |pid| pid > 0 && unsafe { waitpid(pid, null_mut(), 1) } != 0;
+        let mut status = 0;
+        let mut ended = |pid| pid > 0 && unsafe { waitpid(pid, &mut status, 1) } != 0;
         if ended(self.old) {
             self.old = 0;
         }
         if ended(self.pid) {
-            note(&[b"the dashboards ended"]);
+            let digits = |n: c_int| [n / 100, n / 10, n].map(|n| b'0' + (n % 10) as u8);
+            note(&[b"the dashboards ended, code ", &digits(status >> 8 & 0xff), b", signal ", &digits(status & 0x7f)]);
             self.pid = 0;
             self.hang_up();
         }
@@ -290,8 +298,8 @@ impl State {
             null(),
         ];
         // larger than the car's own types: 76, 336 and 128 bytes
-        let (mut actions, mut how, mut signals) = ([0u64; 32], [0u64; 64], [0u64; 32]);
-        let (actions, how, signals) = (actions.as_mut_ptr().cast(), how.as_mut_ptr().cast(), signals.as_mut_ptr().cast());
+        let (mut actions, mut how, none) = ([0u64; 32], [0u64; 64], [0u64; 32]);
+        let (actions, how) = (actions.as_mut_ptr().cast(), how.as_mut_ptr().cast());
         let (mut ends, mut pid) = ([-1; 2], 0);
         unsafe {
             if socketpair(1, 1 | O_CLOEXEC, 0, ends.as_mut_ptr()) != 0 {
@@ -307,11 +315,8 @@ impl State {
             // a group of its own, and none of iDrive's settings for signals
             posix_spawnattr_init(how);
             posix_spawnattr_setflags(how, 2 | 4 | 8);
-            posix_spawnattr_setsigmask(how, signals);
-            sigfillset(signals);
-            sigdelset(signals, 9);
-            sigdelset(signals, 19);
-            posix_spawnattr_setsigdefault(how, signals);
+            posix_spawnattr_setsigmask(how, none.as_ptr().cast());
+            posix_spawnattr_setsigdefault(how, SIGNALS.as_ptr().cast());
             let failed = posix_spawn(&mut pid, PROGRAM.as_ptr(), actions, how, argument.as_ptr(), settings.as_ptr());
             posix_spawn_file_actions_destroy(actions);
             close(ends[1]);
