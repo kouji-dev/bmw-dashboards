@@ -189,7 +189,7 @@ mod tests {
             ("warm-up-cold", Sample::Cold, Sport, WarmUp, 12.0),
             ("menu", Sample::Idle, Comfort, Menu, 0.0),
         ] {
-            let mut app = App::new(Source::Sample(sample), mode, screen, None).unwrap();
+            let mut app = App::new(Source::Sample(sample), mode, screen, Some(Path::new("assets/car/standin"))).unwrap();
             let got = app.after(seconds);
             let file = format!("{}/tests/pictures/{name}.png", env!("CARGO_MANIFEST_DIR"));
             let mut reader = png::Decoder::new(io::BufReader::new(std::fs::File::open(&file).expect(&file))).read_info().unwrap();

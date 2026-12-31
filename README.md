@@ -92,8 +92,9 @@ anything of its own (a call, a warning, the driving mode).
 ## Your car's pictures
 
 `assets/car/x1/` holds the pictures of the real model. They are private (see PLAN.md, risks): git ignores them, no
-release contains them, and the installer copies them only from your computer to your car (*Car pictures, choose a
-folder*; on another computer, copy the folder there first). Without them a plain stand-in car is shown.
+release contains them. A program built on a computer that has them carries them inside, so do not publish such a build;
+one built without them carries a plain stand-in car. *Car pictures, choose a folder* in the installer sends pictures from
+your computer to your car, and these go before the ones inside.
 `node tools/export_layers.mjs x1` makes them again.
 
 ## Develop

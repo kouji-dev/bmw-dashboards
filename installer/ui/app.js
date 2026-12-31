@@ -96,7 +96,7 @@ function draw() {
 
   $('#installed').textContent = on ? look.installed ?? 'Nothing yet' : 'Connect to see it';
   $('#previous').textContent = on ? look.previous ?? 'Nothing' : 'Connect to see it';
-  $('#pictures').textContent = own ? `Yours, from ${own}` : look?.pictures ? 'Yours, already in the car' : 'A plain stand-in car';
+  $('#pictures').textContent = own ? `Yours, from ${own}` : look?.pictures ? 'Yours, already in the car' : 'Those built into the version';
   $('#menu').textContent = on ? MENU[look.menu] : 'Connect to see it';
   $('#restart').hidden = !['restart', 'leftover'].includes(look?.menu);
   $('#go-back').hidden = !look?.previous;

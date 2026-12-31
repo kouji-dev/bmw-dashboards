@@ -258,17 +258,17 @@ struct Car {
     wheel_radius: f32,
 }
 
-/// The hand-made shape, built into the program: it is there when no other pictures are.
-macro_rules! standin {
-    ($($name:literal),*) => { &[$(($name, include_bytes!(concat!("../assets/car/standin/", $name)) as &[u8])),*] };
+/// Built into the program: there when no other pictures are. Which car it is, build.rs says.
+macro_rules! built_in {
+    ($($name:literal),*) => { &[$(($name, include_bytes!(concat!("../assets/car/", env!("BUILT_IN_CAR"), "/", $name)) as &[u8])),*] };
 }
-static STANDIN: &[(&str, &[u8])] = standin!("comfort.png", "comfort-wheels.png", "sport.png", "sport-wheels.png", "eco.png", "eco-wheels.png", "front-paint.png", "air.txt", "layout.txt");
+static BUILT_IN: &[(&str, &[u8])] = built_in!("comfort.png", "comfort-wheels.png", "sport.png", "sport-wheels.png", "eco.png", "eco-wheels.png", "front-paint.png", "air.txt", "layout.txt");
 
 impl Car {
     fn load(folder: Option<&Path>) -> io::Result<Self> {
         let bytes = |name: &str| match folder {
             Some(f) => std::fs::read(f.join(name)).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", f.join(name).display()))),
-            None => Ok(STANDIN.iter().find(|s| s.0 == name).expect("every picture is built in").1.to_vec()),
+            None => Ok(BUILT_IN.iter().find(|s| s.0 == name).expect("every picture is built in").1.to_vec()),
         };
         let text = |name: &str| String::from_utf8(bytes(name)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e));
         let picture = |name: &str| Picture::read(io::Cursor::new(bytes(name)?));
