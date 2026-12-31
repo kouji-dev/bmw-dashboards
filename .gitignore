@@ -11,3 +11,4 @@ docs/car-log.md
 /target/
 /installer/gen/
 .worktrees/
+*.stackdump
